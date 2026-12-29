@@ -1,0 +1,17 @@
+{
+  "version": 6,
+  "configurePresets": [
+    { "name": "release", "generator": "Ninja", "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O3 -g -DNDEBUG", "CMAKE_OBJCXX_FLAGS_RELWITHDEBINFO": "-O3 -g -DNDEBUG" } },
+    { "name": "debug", "generator": "Ninja", "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined", "CMAKE_OBJCXX_FLAGS": "-fsanitize=address,undefined" } }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "release" },
+    { "name": "debug", "configurePreset": "debug" }
+  ],
+  "testPresets": [
+    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } },
+    { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } }
+  ]
+}

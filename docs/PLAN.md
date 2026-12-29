@@ -1,0 +1,137 @@
+# Lunelight plan
+
+Goal: the fastest roleplay generation possible for LuneLight v1.1 31B on an M5 Max (40-core GPU, 48 GB), at a quality close to the original weights.
+
+Numbers are marked **measured** (on this machine), **published** (someone else's hardware or model) or **projected** (our arithmetic, to be replaced by measurements).
+
+## 1. Where the speed comes from
+
+A decode pass has to read every weight once, so bandwidth divided by model size is a hard ceiling for plain decoding.
+
+| Model file | Size | Ceiling at 593 GB/s |
+|---|---:|---:|
+| IQ4_XS | 16.7 GB | 35 tok/s |
+| Q4_K_M | 18.7 GB | 32 tok/s |
+| **Our mix, ~5.2 bits** | **~20 GB** | **~30 tok/s** |
+| Q5_K_M | 21.9 GB | 27 tok/s |
+| Q6_K | 25.2 GB | 24 tok/s |
+| Q8_0 | 32.6 GB | 18 tok/s |
+
+Bandwidth is **measured**: 593 GB/s with simd-interleaved reads, 380-450 GB/s with per-thread contiguous reads. File sizes are the published GGUFs.
+
+The only way past the ceiling is to get more than one token out of each pass. That makes speculative decoding the main lever, and everything else supports it.
+
+**Why MTP is the primary drafter.** Scotoma-2 is the base of the merge behind LuneLight, so its drafter is a close match. It shares the target's KV, so it adds no prefill or KV memory.
+
+| Evidence | Roleplay result | Source |
+|---|---|---|
+| This drafter, temperature 1, 4 drafts | 11.0 to 23.1 tok/s (2.1x), 39% accepted | published, DGX Spark, Scotoma-2 |
+| DFlash2, greedy | 1.74x, 2.65 tokens per pass | published, RTX 4090, stock Gemma 4 |
+| N-gram lookup | 0.998x overall | published, same RTX 4090 run |
+
+The first two rows come from different setups, so they suggest an order and do not prove it. M8 tests DFlash2 here.
+
+**Projection.** One round is about 37 ms to read 20 GB at 90% efficiency, 3-6 ms for long-context KV, and 3-5 ms of drafting: roughly 45-50 ms. At about 2.5 tokens per round that is **about 50 tok/s** at temperature 1. Treat it as a hypothesis until M4. The llama.cpp baseline is in [BASELINE.md](BASELINE.md): 27.6 tok/s at 2K and 11.2 tok/s at 60K.
+
+## 2. Model-specific wins
+
+1. **Global KV cut by 37%, without loss.** Global layers share one projection for K and V, and the K norm is a plain scalar. Storing V plus only the rotated quarter of K takes 5 KB per token per layer instead of 8 KB. At 64K that is 3.4 GB instead of 5.4 GB, and each pass reads that much less.
+2. **Fill the free verification width.** An M5 Pro engine measured 39.6 ms for 2 rows, 40.3 ms for 8 and 60.5 ms for 12 (published). Our 8 rows can hold a short chain plus alternative branches (a token tree).
+3. **Fused kernels.** Gate, up-projection and GeGLU run in one kernel. The K and Q norms collapse into one scalar.
+4. **Small final candidate set.** With min-p 0.05 only a few tokens survive, so the GPU can reduce 262144 logits to a shortlist before sampling.
+
+## 3. Memory budget at 64K
+
+| Item | Size |
+|---|---:|
+| Target weights, ~5.2 bits | ~20 GB |
+| Global KV, V plus rotated K, fp16 | 3.4 GB |
+| Sliding KV, 4096-cell rings, fp16 | 3.4 GB |
+| Drafter, 8-bit | 0.5 GB |
+| Scratch, logits, I/O staging | ~1.5 GB |
+| **Total** | **~29 GB** |
+
+That leaves about 19 GB for macOS, SillyTavern and a browser. A 4096-cell ring allows rewinding up to 3072 tokens without recomputing anything. A plain 1024-cell ring would allow none.
+
+## 4. Prompt cache
+
+Cold prefill of a full 64K prompt is projected at 1.5 to 2 minutes, scaled from published M5 Pro results. llama.cpp needs 3.9 minutes for 59K tokens here (measured). Avoiding prefill matters as much as making it fast.
+
+- **In memory:** longest-common-prefix match against the live state. Swipes and regenerations need no prefill.
+- **Snapshots:** the sliding state (0.84 GB in fp16) is saved at the end of the system prompt and at turn boundaries. Global KV needs no snapshot, only a length.
+- **On SSD:** a content-addressed tree keyed by token-prefix hash, model hash and format version. Global KV is stored in append-only blocks shared by all branches of a chat. Writes happen in the background after generation and never delay a token. Size cap with least-recently-used eviction.
+- **Test 8-bit KV** for snapshots, and for live KV, by KL divergence.
+
+Several prefixes must stay resumable at once, because SillyTavern extensions (summaries, expression classification) send unrelated prompts between chat turns.
+
+## 5. Components
+
+| Component | Role |
+|---|---|
+| Converter | Streams bf16 safetensors to our page-aligned file: permuted, interleaved for the kernels, quantized |
+| Tokenizer | Gemma BPE with byte fallback, incremental UTF-8 detokenizer, stop strings |
+| Metal core | Pipelines, residency set, argument tables, preallocated arena, prebuilt command buffers |
+| Decoder | Draft, verify, accept and rollback loop |
+| Sampler | Ordered chain, penalties, bias, exact speculative acceptance |
+| KV manager | Rings, snapshots, SSD store |
+| Server | llama.cpp-compatible HTTP and SSE, one generation at a time, cancel on disconnect |
+| Web UI | One embedded static page: settings, live statistics, cache browser |
+| SillyTavern extension | Trims old messages in blocks and refreshes the summary at the same moment |
+| Bench and eval | Roleplay prompts, per-kernel timing, KL against bf16 |
+
+## 6. Milestones
+
+Each one ends at a gate that must pass before the next starts.
+
+**M0. Baselines and scaffold.** CMake with precompiled Metal libraries, test runner, roleplay benchmark set (with and without thinking; 2K, 16K and 60K context; temperature 1, min-p 0.05). Measure llama.cpp with Q5_K_M and this drafter, and MLX if it loads the pair.
+*Gate:* a repeatable baseline table for this machine. This is the number to beat.
+
+**M1. Correct forward pass.** Converter, tokenizer, and simple kernels for target and drafter. Reference logits come from a layer-streaming bf16 script.
+*Gate:* tokenizer matches HF on a large mixed corpus. bf16 layer outputs and logits match the reference within float tolerance, including past position 1024 and after a ring wraps.
+
+**M2. Fast kernels.** Interleaved weight layout, 1-row and 2-to-8-row matmul, large-batch prefill on the Neural Accelerators, single-pass global attention.
+*Gate:* 1-row decode reaches at least 85% of measured bandwidth, and 8 rows cost at most 1.2x of 1 row, both measured at 2K and at 60K. Same outputs as M1.
+
+**M3. Usable in SillyTavern.** Server, sampler chain, streaming, cancel, in-memory prefix reuse, basic statistics page.
+*Gate:* a long real chat works, including swipe, edit, continue and stop.
+
+**M4. Speculative decoding.** Drafter loop, exact sampled acceptance, rollback, draft length chosen from drafter confidence.
+*Gate:* a statistical test shows the output distribution is unchanged, greedy output matches non-speculative output (apart from documented near-ties), and roleplay speed beats the M0 baseline.
+
+**M5. SSD prompt cache.** Snapshots, block store, eviction, crash safety.
+*Gate:* reopening a 60K chat after a restart shows the first token in about a second, and results match a cold prefill within float tolerance.
+
+**M6. Quant tuning.** Measure each tensor group's KL cost per GB, solve for the best mix at ~20 GB, and compare with Q4_K_M, Q5_K_M and Q6_K at equal size. The imatrix uses roleplay text, not generic text.
+*Gate:* lower KL than Q5_K_M at a smaller size.
+
+**M7. SillyTavern extension and full web UI.** The extension keeps the prompt start fixed until the chat nears the limit, then drops a large block (proposed: 16K tokens) and updates the summary in the same turn. The web UI gets settings, a cache browser, and acceptance and timing charts.
+*Gate:* in a simulated chat that runs well past 64K, a full prefill happens only on trim turns, and the summary covers every dropped message.
+
+**M8. Experiments.** Keep only what wins on the roleplay benchmark.
+
+| Experiment | Idea | Expectation |
+|---|---|---|
+| Token trees | Spend spare verify rows on alternative branches | Best remaining candidate at temperature 1 |
+| GPU-resident loop | Accept and start the next round without a CPU round trip | Small, steady gain |
+| Drafter tuned on LuneLight | Distill on LuneLight's own replies | Small: the same step gained Scotoma about 2% |
+| Drafter head shortlist | Avoid the full 262144-token head per draft step | Cheaper drafting |
+| DFlash2 | Block drafting, needs its own KV and prefill | Uncertain on roleplay |
+| 8-bit KV | Halve KV reads at long context | Helps near 64K |
+
+Not planned: Neural Engine or CPU offload (they share the same memory bandwidth), and layer skipping (changes the output).
+
+## 7. Risks
+
+- **Drafting can lose at long context.** At 60K, llama.cpp is slower with the drafter than without. Acceptance falls only a little (30% at 2K, 23% at 60K, without thinking); the cost of each round is what explodes. Multi-row global attention at 60K is therefore a first-class target in M2, and draft length must adapt to context length.
+- **Context overflow defeats every prompt cache.** Once a chat exceeds 64K, SillyTavern drops the oldest messages on each turn, which changes the prompt right after the system block and forces a near-complete prefill every time. The extension in M7 trims in large steps instead.
+- **Early-prompt changes do the same.** A summary that updates on its own schedule, lorebook entries placed before the chat, vector storage and random macros all invalidate the cache from that point. The web UI should show where each prompt diverged.
+- **Thermals.** Long sessions may throttle. Benchmarks must report sustained speed as well as the first run.
+- **Wired memory limit.** It is currently set to all 48 GB, so an oversized allocation can freeze the Mac. The engine checks its own budget at startup.
+
+## 8. Open questions
+
+1. Local only, or reachable from a phone or other devices on the network? The second needs an API key and a bind setting.
+2. Are lorebooks, vector storage or group chats in regular use? This decides how many prefixes to keep resident.
+3. Is English the only language? It decides the calibration text for the quant.
+4. How much SSD space may the cache use? Proposed default: 100 GB.
+5. Start at login as a background service, or start by hand?

@@ -1,0 +1,109 @@
+{
+ "date": "2026-12-30",
+ "rows": [
+  {
+   "draft": null,
+   "sampling": "-",
+   "prompt": "marrow-16k",
+   "mode": "nothink",
+   "seed": 7,
+   "decode_tps": 15.002773748111196,
+   "prefill_n": 15703,
+   "prefill_tps": 405.5621651280847,
+   "drafted": 0,
+   "accepted": 0,
+   "n": 256
+  },
+  {
+   "draft": null,
+   "sampling": "-",
+   "prompt": "marrow-16k",
+   "mode": "nothink",
+   "seed": 8,
+   "decode_tps": 14.758542432458977,
+   "prefill_n": 1,
+   "prefill_tps": 8.457732481921596,
+   "drafted": 0,
+   "accepted": 0,
+   "n": 256
+  },
+  {
+   "draft": null,
+   "sampling": "-",
+   "prompt": "marrow-60k",
+   "mode": "nothink",
+   "seed": 7,
+   "decode_tps": 11.243321797538197,
+   "prefill_n": 43723,
+   "prefill_tps": 260.0850749385923,
+   "drafted": 0,
+   "accepted": 0,
+   "n": 256
+  },
+  {
+   "draft": null,
+   "sampling": "-",
+   "prompt": "marrow-60k",
+   "mode": "nothink",
+   "seed": 8,
+   "decode_tps": 11.219157710515725,
+   "prefill_n": 1,
+   "prefill_tps": 7.091444172605752,
+   "drafted": 0,
+   "accepted": 0,
+   "n": 256
+  },
+  {
+   "draft": 6,
+   "sampling": "probabilistic",
+   "prompt": "marrow-16k",
+   "mode": "nothink",
+   "seed": 7,
+   "decode_tps": 17.587154177062917,
+   "prefill_n": 15703,
+   "prefill_tps": 372.86693188191543,
+   "drafted": 577,
+   "accepted": 158,
+   "n": 256
+  },
+  {
+   "draft": 6,
+   "sampling": "probabilistic",
+   "prompt": "marrow-16k",
+   "mode": "think",
+   "seed": 7,
+   "decode_tps": 24.622175136469615,
+   "prefill_n": 15701,
+   "prefill_tps": 370.0634092727364,
+   "drafted": 410,
+   "accepted": 185,
+   "n": 256
+  },
+  {
+   "draft": 6,
+   "sampling": "probabilistic",
+   "prompt": "marrow-60k",
+   "mode": "nothink",
+   "seed": 7,
+   "decode_tps": 9.44834521126185,
+   "prefill_n": 59422,
+   "prefill_tps": 251.77906621253445,
+   "drafted": 639,
+   "accepted": 146,
+   "n": 256
+  },
+  {
+   "draft": 6,
+   "sampling": "probabilistic",
+   "prompt": "marrow-60k",
+   "mode": "nothink",
+   "seed": 8,
+   "decode_tps": 9.370924336951978,
+   "prefill_n": 1,
+   "prefill_tps": 7.869244631207851,
+   "drafted": 646,
+   "accepted": 147,
+   "n": 256
+  }
+ ]
+}
