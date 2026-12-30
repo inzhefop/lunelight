@@ -6,7 +6,7 @@ It is written in C++ with hand-written Metal kernels, and everything is built ar
 
 ## Speed
 
-Tokens per second on an M5 Max (40 GPU cores, 48 GB), at temperature 1 and min-p 0.05 on roleplay chats. Both engines use the same drafter for speculative decoding, and llama.cpp runs with its best setting for each row.
+Tokens per second on an M5 Max (40 GPU cores, 48 GB), at temperature 1 and min-p 0.05 on roleplay chats. Both engines use the same drafter for speculative decoding, except llama.cpp at 60K, where it is faster without one. Each llama.cpp number is from its best setting for that row.
 
 | Context | Reply | llama.cpp | Lunelight | Factor |
 |---|---|---:|---:|---:|
