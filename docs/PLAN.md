@@ -29,7 +29,7 @@ The only way past the ceiling is to get more than one token out of each pass. Th
 | DFlash2, greedy | 1.74x, 2.65 tokens per pass | published, RTX 4090, stock Gemma 4 |
 | N-gram lookup | 0.998x overall | published, same RTX 4090 run |
 
-The first two rows come from different setups, so they suggest an order and do not prove it. M8 tests DFlash2 here.
+The first two rows come from different setups, so they suggest an order and do not prove it. Section 6 has our own test of DFlash.
 
 **Projection.** One round is about 37 ms to read 20 GB at 90% efficiency, 3-6 ms for long-context KV, and 3-5 ms of drafting: roughly 45-50 ms. At about 2.5 tokens per round that is **about 50 tok/s** at temperature 1. **Measured since:** 50-53 tok/s without thinking and 61-66 with thinking at 2K, 27-33 at 60K. A round takes longer than projected (62-66 ms at 2K) but yields more tokens (3.2 instead of 2.5). See [BASELINE.md](BASELINE.md).
 
@@ -127,7 +127,8 @@ Each one ends at a gate that must pass before the next starts.
 | Drafter tuned on LuneLight | Distill on LuneLight's own replies (58 scenes) | No: better on held-out scenes (0.690 to 0.708 overlap), but not on the benchmark |
 | Drafter with 6 or 4 bits | Read less per draft step | No: over five seeds, 4 bits gave 51.9 instead of 54.7 tok/s without thinking and 55.0 instead of 54.0 with it. 6 bits was slower in both |
 | Drafter head shortlist | Avoid the full 262144-token head per draft step | **Kept.** 86,944 tokens cover 99.8% of the target's probability in English. Saves 0.35 ms per draft step, about 3% per round, at the same acceptance (0.633 and 0.634). Texts in which more than 2% of the tokens are missing, such as German or code, use the full head |
-| DFlash2 | Block drafting, needs its own KV and prefill | Not tried. Its published 2.65 tokens per pass (greedy, another setup) are below our 3.1 at temperature 1. We only found the older DFlash for Gemma 4 31B |
+| DFlash | Draft a whole block in one pass, from hidden states of six target layers | No, judged offline and not built in. The published drafter for stock Gemma 4 31B on 12 self-play scenes (temperature 1, min-p 0.05), with trees of 16 nodes: 3.01 tokens per round against 3.07 with 4 MTP steps. With measured times for our passes and an assumed 5 ms for a DFlash pass, it is slower in 10 of 12 scenes (median -3.4 tok/s at 2K). The mean is 2 tok/s higher only because of two scenes, one of them stuck in a loop. On a code answer it beats MTP (7.7 against 7.0 with a single chain). Not tested above 2K. DFlash2 has no weights for this model |
+| DFlash and MTP together | Mix both distributions for the first levels of the tree | No: up to 3.45 tokens per round, but the extra pass costs more than that gains (median -1.9 tok/s for the best mix). Scripts: `lab/dflash.py`, `lab/dflash_mix.py` |
 
 Not planned: Neural Engine or CPU offload (they share the same memory bandwidth), and layer skipping (changes the output).
 

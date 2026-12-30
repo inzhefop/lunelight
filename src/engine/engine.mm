@@ -568,6 +568,7 @@ std::map<std::string, double> Engine::profile(int rows, int base) {
 std::map<std::string, double> Engine::profile_round(int steps, int base) {
     Drafting how;
     how.steps = steps;
+    how.worth = 0;  // no early stop
     return profiled(^{ const int zero = 0; prepare_round(107, base, {&zero, 1}, true, how); }, ^(__strong Encoder& e) { encode_round(e, steps, false, base, 0); });
 }
 

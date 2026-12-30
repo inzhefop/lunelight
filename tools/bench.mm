@@ -51,9 +51,12 @@ int main(int argc, char** argv) {
         }
         std::ranges::sort(all), std::ranges::sort(common);
         std::printf("  4 draft steps: %.2f ms with all tokens, %.2f with the common ones\n", all[15], common[15]);
-        double total = 0;
-        std::printf("  steps of a drafter step:");
-        for (const auto& [name, t] : engine.profile_round(8, base)) if (name.starts_with("draft.")) std::printf(" %s %.2f", name.c_str() + 6, t / 8), total += t / 8;
-        std::printf("  sum %.2f\n", total);
+        // Each part alone, so without the waits between parts. Steps end early once the tree is full of better nodes.
+        for (const int steps : {1, 2, 4}) {
+            double total = 0;
+            std::printf("  parts of %d draft steps:", steps);
+            for (const auto& [name, t] : engine.profile_round(steps, base)) if (name.starts_with("draft.")) std::printf(" %s %.2f", name.c_str() + 6, t), total += t;
+            std::printf("  sum %.2f, %d steps ran\n", total, engine.steps_used());
+        }
     }
 }
