@@ -14,7 +14,7 @@ settings=${settings:-lunelight.json}
 
 # setting KEY DEFAULT
 setting() { plutil -extract "$1" raw -o - "$settings" 2>/dev/null || echo "$2"; }
-port=$(setting port 8080)
+port=$(setting port 8765)
 weights=$(setting weights models/lunelight/lunelight.bin)
 
 # A second copy would not fit into memory.

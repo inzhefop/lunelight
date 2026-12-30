@@ -80,7 +80,7 @@ python3 scripts/guard.py run ./build/release/lune-calibrate write models/lunelig
 ./start.sh
 ```
 
-Statistics and settings are at <http://127.0.0.1:8080>. Stop the server with Ctrl+C.
+Statistics and settings are at <http://127.0.0.1:8765>. Stop the server with Ctrl+C.
 
 Afterwards you can delete `models/lunelight/teacher.bin` and the `.safetensors` files. Keep `chat_template.jinja` in the model's folder, because the server reads it.
 
@@ -96,7 +96,7 @@ Use the recipe and a new file name in steps 3 and 4, then select the file with `
 
 ## SillyTavern
 
-1. Under the plug icon, choose *Text Completion*, the API type *llama.cpp* and the address `http://127.0.0.1:8080`.
+1. Under the plug icon, choose *Text Completion*, the API type *llama.cpp* and the address `http://127.0.0.1:8765`.
 2. Under the **A** icon, use *Master Import* with [Lunelight-Think.json](sillytavern/Lunelight-Think.json) or [Lunelight-NoThink.json](sillytavern/Lunelight-NoThink.json).
 3. Turn on Instruct Template, Auto-Parse and Streaming.
 
@@ -114,7 +114,7 @@ Change them on the web page or in `lunelight.json` in the repository's folder. A
 |---|---|---|
 | `weights` | `models/lunelight/lunelight.bin` | |
 | `context` | 65536 | Tokens. More needs more memory: 128K takes about 2 GB extra |
-| `host`, `port` | `127.0.0.1`, 8080 | |
+| `host`, `port` | `127.0.0.1`, 8765 | |
 | `cache_folder`, `cache_gb` | `cache`, 60 | Prompt cache. An empty folder name turns it off |
 | `idle_minutes` | 10 | Frees the memory after this time without a request. 0: never |
 

@@ -37,7 +37,7 @@ uv run --no-project --python 3.13 --with torch --with transformers --with safete
 The engine's own tools:
 
 ```sh
-./start.sh [lunelight.json]                          # the server, with statistics and settings at http://127.0.0.1:8080; builds it if needed, never starts a second one
+./start.sh [lunelight.json]                          # the server, with statistics and settings at http://127.0.0.1:8765; builds it if needed, never starts a second one
 lab/g lune-check models/lunelight/X.bin kl 0         # quality: KL against unquantized logits in build/eval (made by lune-teacher)
 lab/g lune-check models/lunelight/X.bin layers 1     # each layer against the HF outputs; also: trace, logits, draft, repeat, tree (all with ROWS, usually 16), greedy 600
 lab/try.sh X 2k 256 "--cells 8192" "--cells 8192 --think"   # speed with sets of options; sizes 2k, 16k, 60k
