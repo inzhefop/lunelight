@@ -124,7 +124,7 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 
 **The drafter scores only common tokens in English text.** Its output matrix is stored with 86,944 common tokens first (`scripts/make_draft_words.py`, `Engine::draft_tokens()`), and `Generator::english` decides per prompt whether they are enough. Draft logits are in that order, not in the order of token ids.
 
-**DRY differs from llama.cpp in two ways** (`Sampler::find_repeats`): control tokens are never penalized, and thoughts are left out on both sides. A range of 0 turns it off, which is SillyTavern's default.
+**DRY differs from llama.cpp in two ways** (`Sampler::find_repeats`): control tokens are never penalized, and thoughts are left out on both sides. A range of 0 turns it off, which is SillyTavern's default. The presets use an allowed length of 3: with 2 it pushes against 15% of the tokens of an ordinary chat and breaks phrases such as "as soon as".
 
 **Rounds are encoded ahead.** While the GPU runs a round, the CPU encodes the next one for all start positions it could have (`Pass::slack`). Whatever depends on the result is read from `RoundArgs` and `PassArgs` buffers, so do not put such values into `setBytes`.
 

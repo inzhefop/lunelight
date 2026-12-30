@@ -42,7 +42,7 @@
     <p class="soft">Pick <b>Think</b> or <b>NoThink</b> under Connection Profile. That changes the templates, the samplers and the reply length together. You can switch in the middle of a chat. The next reply then has to read the whole chat again, once.</p>
   </div>
   <p class="note" style="margin-top:5mm">In a German SillyTavern, most of these names stay English. The others are: Text Completion = Textvervollständigung, Connect = Verbinden, Context Template = Kontextvorlage, System Prompt = System-Prompt, Streaming = Streamen, Temperature = Temperatur.</p>
-  <footer><span>Written for SillyTavern 1.20.2, 30 December 2026</span><span>1 / 4</span></footer>
+  <footer><span>Written for SillyTavern 1.20.2, 30 December 2026</span><span>1 / 5</span></footer>
 </section>
 
 <section class="page">
@@ -79,7 +79,7 @@
     <img class="shot" src="chat.png" alt="A finished reply with the thinking folded away">
     <div><h3>What it looks like</h3><p class="soft">A finished reply with thinking. Click “Thought for 9 seconds” to read the plan. Without thinking, that button is missing.</p></div>
   </div>
-  <footer><span>Modes and samplers</span><span>2 / 4</span></footer>
+  <footer><span>Modes and samplers</span><span>2 / 5</span></footer>
 </section>
 
 <section class="page">
@@ -100,15 +100,15 @@
     <div><h3>Checkboxes</h3><p class="soft">On: Replace Macro in Sequences, Sequences as Stop Strings, Skip Example Dialogues Formatting. Include Names: Never.</p><p class="soft">Names as Stop Strings: on for NoThink, off for Think, where a name in the plan could end the reply early.</p></div>
     <div><h3>Reasoning: “Gemma 4”</h3><p class="soft">Prefix <code>{{R_PREFIX}}</code><br>Suffix <code>{{R_SUFFIX}}</code></p><p class="soft">Auto-Parse on, Add to Prompts off: the model shouldn't see its old plans again.</p></div>
   </div>
-  <footer><span>Context, instruct and reasoning templates</span><span>3 / 4</span></footer>
+  <footer><span>Context, instruct and reasoning templates</span><span>3 / 5</span></footer>
 </section>
 
 <section class="page">
   <h2>System prompt</h2>
-  <p>The same for both modes. It names the format the author recommends for this model.</p>
+  <p>The same for both modes. It gives the character a will of their own, keeps your character yours, and names the format the author recommends.</p>
   <p class="quote" style="margin:4mm 0">{{SYSTEM}}</p>
   <div class="two">
-    <div><h3>Change it to your taste</h3><p class="soft">The last sentence sets the length: “Write one short paragraph” works too. You can add a style, such as “Write in German” or “Keep the tone dark and slow”. Keep it short and clear.</p></div>
+    <div><h3>Change it to your taste</h3><p class="soft">“One to three short paragraphs, about 100 words” sets the length. Change the numbers for longer or shorter replies. You can add a style, such as “Write in German” or “Keep the tone dark and slow”. Keep it short and clear.</p></div>
     <div><h3>When it seems to be ignored</h3><p class="soft">The character's first message shapes the style more than any instruction. If it has actions in *asterisks*, replies will too. A character card can also bring its own system prompt, which replaces this one.</p></div>
   </div>
   <h2 class="gap-l">Keep it fast</h2>
@@ -119,16 +119,23 @@
     <tr><td>Chats longer than 64K</td><td class="soft">Copy Lunelight's <code>extension</code> folder to <code>SillyTavern/data/default-user/extensions/lunelight</code> and reload the page. When a chat is nearly full, it writes a summary and drops many old messages at once.</td></tr>
     <tr><td>Check it</td><td class="soft">Open <code>http://127.0.0.1:8080</code> in a browser. In a longer chat, “Prompt reused” should be above 90% after each reply.</td></tr>
   </table>
-  <h2 class="gap-l">If something is wrong</h2>
+  <footer><span>System prompt and speed</span><span>4 / 5</span></footer>
+</section>
+
+<section class="page">
+  <h2>If something is wrong</h2>
   <table>
     <tr><th style="width:62mm">You see</th><th>Do this</th></tr>
     <tr><td><code>&lt;|channel&gt;thought</code> in a reply</td><td class="soft">Turn on Auto-Parse and choose the reasoning template “Gemma 4”</td></tr>
     <tr><td>No thinking with the Think profile</td><td class="soft">Check that Context Template says “Lunelight Think”</td></tr>
     <tr><td>Thinking, but no reply</td><td class="soft">Raise Response (tokens)</td></tr>
     <tr><td>Strange or rambling text</td><td class="soft">Check that the power button at Instruct Template is green</td></tr>
+    <tr><td>Phrases repeat</td><td class="soft">Check that DRY's Penalty Range is not 0. Delete the repeated phrases from the last replies, because the model copies what it sees</td></tr>
+    <tr><td>Names or fixed expressions come out wrong</td><td class="soft">Lower DRY's Multiplier to 0.3</td></tr>
+    <tr><td>First reply after a break takes a few seconds longer</td><td class="soft">Normal: Lunelight frees its memory after 10 minutes without a request and loads the model again</td></tr>
     <tr><td>Red dot, no connection</td><td class="soft">Start Lunelight, wait until it shows its address, click Connect</td></tr>
   </table>
   <p class="note" style="margin-top:auto">Tested in SillyTavern 1.20.2 in one-on-one chats with both files. Group chats are untested.</p>
-  <footer style="margin-top:0"><span>System prompt, speed and help</span><span>4 / 4</span></footer>
+  <footer style="margin-top:0"><span>Help</span><span>5 / 5</span></footer>
 </section>
 </html>

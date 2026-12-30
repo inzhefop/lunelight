@@ -40,7 +40,7 @@
     },
     "sysprompt": {
         "name": "Lunelight",
-        "content": "Write {{char}}'s next reply in this fictional roleplay. Stay in character, move the scene forward, and never speak or act for {{user}}. Actions are plain text, dialogue is in \"quotes\", and thoughts are in *asterisks*. Write two to four paragraphs.",
+        "content": "Write {{char}}'s next reply in this fictional roleplay.\n\n{{user}} belongs to the player. Never write {{user}}'s words, thoughts, actions or reactions, and end the reply where {{user}} would have to answer or act.\n\nStay true to {{char}}'s personality, voice, goals and flaws, even when that means refusing, lying or disagreeing. {{char}} has a will of their own and brings something new into the scene instead of only reacting. Show feelings through actions, speech and concrete details rather than explaining them.\n\nWrite one to three short paragraphs, about 100 words, and only go longer when much happens. Give each reply a different shape than the last one: a new way to open, a new order of speech and action, a new way to end. Don't reuse phrases or gestures from earlier replies, and don't repeat what {{user}} just said.\n\nActions are plain text, dialogue is in \"quotes\", and {{char}}'s occasional thoughts are in *asterisks*.",
         "post_history": ""
     },
     "preset": {
@@ -75,8 +75,8 @@
         "dynatemp_exponent": 1,
         "smoothing_factor": 0,
         "smoothing_curve": 1,
-        "dry_allowed_length": 2,
-        "dry_multiplier": 0.8,
+        "dry_allowed_length": 3,
+        "dry_multiplier": 0.5,
         "dry_base": 1.75,
         "dry_sequence_breakers": "[\"\\n\", \":\", \"\\\"\", \"*\"]",
         "dry_penalty_last_n": 8192,

@@ -21,7 +21,7 @@ assert {k: v for k, v in p.items() if k not in ("name", "genamt")} == {k: v for 
 
 page = (HERE / "template.html").read_text()
 style = re.search(r"<style>.*?</style>", (HERE.parent / "summary/template.html").read_text(), re.S)[0]
-for key, value in {"STYLE": style, "STORY": story, "FIELDS": fields, "LAST_THINK": last(think), "LAST_PLAIN": last(plain), "SYSTEM": html.escape(think["sysprompt"]["content"]),
+for key, value in {"STYLE": style, "STORY": story, "FIELDS": fields, "LAST_THINK": last(think), "LAST_PLAIN": last(plain), "SYSTEM": html.escape(think["sysprompt"]["content"]).replace("\n\n", "<br><br>"),
                    "TEMP": p["temp"], "MIN_P": p["min_p"], "DRY": p["dry_multiplier"], "DRY_BASE": p["dry_base"], "DRY_LENGTH": p["dry_allowed_length"], "DRY_RANGE": p["dry_penalty_last_n"], "CONTEXT": p["max_length"], "RESPONSE_PLAIN": p["genamt"], "RESPONSE_THINK": q["genamt"],
                    "R_PREFIX": shown(think["reasoning"]["prefix"]), "R_SUFFIX": shown(think["reasoning"]["suffix"])}.items():
     page = page.replace("{{" + key + "}}", str(value))
