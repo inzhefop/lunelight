@@ -27,7 +27,7 @@ if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     exit 1
 fi
 if [ ! -f "$weights" ]; then
-    echo "Weight file not found: $weights (CLAUDE.md describes how to make it)" >&2
+    echo "Weight file not found: $weights (README.md describes how to make it)" >&2
     exit 1
 fi
 if [ ! -x build/release/lunelight ] || [ ! -f build/release/lunelight.metallib ]; then

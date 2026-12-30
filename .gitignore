@@ -1,7 +1,12 @@
 build/
-models/
+models/*
+!models/lunelight/
+models/lunelight/*
+!models/lunelight/layout.bin
+!models/lunelight/draft_words.bin
 third_party/
 .DS_Store
 .cache/
 __pycache__/
 /cache/
+/lunelight.json

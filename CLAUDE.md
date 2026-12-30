@@ -64,9 +64,10 @@ uv run --no-project --with tokenizers --with numpy scripts/make_draft_words.py m
 lab/g lune-calibrate measure models/lunelight/teacher.bin MAX_TOKENS build/calibration/*.i32 > measure.txt
 python3 scripts/mix.py recipes/X.json GIGABYTES measure.txt                 # spends the bytes where they remove the most KL
 ./build/work/lune-convert models/lunelight/X.bin recipes/X.json             # plain rounding
-lab/g lune-calibrate write models/lunelight/teacher.bin MAX_TOKENS build/calibration/*.i32 models/lunelight/X.bin   # calibrated rounding, 45-50 minutes
+lab/g lune-calibrate write models/lunelight/teacher.bin 50000 calibration/*.i32 models/lunelight/X.bin   # calibrated rounding, 45-50 minutes
 ```
 
+- `layout.bin` and `draft_words.bin` in `models/lunelight/` and the texts in `calibration/` are in git, so a fresh clone needs only the two `lune-convert` steps and `lune-calibrate write` ([README.md](README.md)). `lune-layout`, `make_draft_words.py`, `measure` and `mix.py` are only for changing the layout or the mix. `lune-selfplay` writes new texts to `build/calibration/`.
 - Compare versions by the "best 95%" KL of `lune-check kl`. The unquantized model itself is unstable at a few words (KL up to 20 from rounding alone, confirmed with HF's code), and they dominate the plain mean.
 - The same goes for `lune-check tree` and `greedy`: single outliers are normal. Drafting is only wrong if it differs more from plain passes than single tokens do, over several weight files.
 - Speed drops by up to 20% when the machine is hot. Compare versions in alternating runs with 45 s breaks, never one after the other.
