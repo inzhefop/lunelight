@@ -1,0 +1,1930 @@
+{
+ "default": 4,
+ "head": 8,
+ "draft": 8,
+ "layers.0.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.0.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.0.attn.v": [
+  4,
+  42,
+  0
+ ],
+ "layers.0.ffn.gate": [
+  4,
+  0,
+  84
+ ],
+ "layers.0.ffn.up": [
+  4,
+  0,
+  84
+ ],
+ "layers.0.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.1.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.1.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.1.attn.v": [
+  4,
+  42,
+  0
+ ],
+ "layers.1.ffn.gate": [
+  4,
+  0,
+  84
+ ],
+ "layers.1.ffn.up": [
+  4,
+  0,
+  84
+ ],
+ "layers.1.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.2.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.2.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.2.attn.v": [
+  4,
+  42,
+  0
+ ],
+ "layers.2.ffn.gate": [
+  4,
+  0,
+  84
+ ],
+ "layers.2.ffn.up": [
+  4,
+  0,
+  84
+ ],
+ "layers.2.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.3.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.3.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.3.attn.v": [
+  4,
+  42,
+  0
+ ],
+ "layers.3.ffn.gate": [
+  4,
+  0,
+  84
+ ],
+ "layers.3.ffn.up": [
+  4,
+  0,
+  84
+ ],
+ "layers.3.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.4.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.4.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.4.attn.v": [
+  4,
+  42,
+  0
+ ],
+ "layers.4.ffn.gate": [
+  4,
+  0,
+  84
+ ],
+ "layers.4.ffn.up": [
+  4,
+  0,
+  84
+ ],
+ "layers.4.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.5.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.5.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.5.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.5.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.5.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.6.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.6.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.6.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.6.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.6.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.6.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.7.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.7.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.7.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.7.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.7.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.7.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.8.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.8.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.8.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.8.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.8.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.8.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.9.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.9.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.9.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.9.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.9.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.9.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.10.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.10.attn.k": [
+  4,
+  21,
+  0
+ ],
+ "layers.10.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.10.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.10.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.10.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.11.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.11.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.11.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.11.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.11.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.12.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.12.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.12.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.12.attn.o": [
+  4,
+  8,
+  0
+ ],
+ "layers.12.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.12.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.12.ffn.down": [
+  4,
+  84,
+  0
+ ],
+ "layers.13.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.13.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.13.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.13.attn.o": [
+  4,
+  8,
+  0
+ ],
+ "layers.13.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.13.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.13.ffn.down": [
+  4,
+  84,
+  0
+ ],
+ "layers.14.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.14.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.14.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.14.attn.o": [
+  4,
+  8,
+  0
+ ],
+ "layers.14.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.14.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.14.ffn.down": [
+  4,
+  84,
+  0
+ ],
+ "layers.15.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.15.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.15.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.15.attn.o": [
+  4,
+  8,
+  0
+ ],
+ "layers.15.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.15.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.15.ffn.down": [
+  4,
+  84,
+  0
+ ],
+ "layers.16.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.16.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.16.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.16.attn.o": [
+  4,
+  8,
+  0
+ ],
+ "layers.16.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.16.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.16.ffn.down": [
+  4,
+  84,
+  0
+ ],
+ "layers.17.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.17.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.17.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.17.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.17.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.18.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.18.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.18.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.18.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.18.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.18.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.19.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.19.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.19.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.19.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.19.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.19.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.20.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.20.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.20.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.20.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.20.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.20.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.21.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.21.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.21.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.21.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.21.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.21.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.22.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.22.attn.k": [
+  4,
+  42,
+  0
+ ],
+ "layers.22.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.22.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.22.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.22.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.23.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.23.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.23.attn.o": [
+  4,
+  64,
+  0
+ ],
+ "layers.23.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.23.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.23.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.24.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.24.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.24.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.24.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.24.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.24.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.24.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.25.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.25.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.25.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.25.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.25.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.25.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.25.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.26.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.26.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.26.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.26.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.26.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.26.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.26.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.27.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.27.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.27.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.27.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.27.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.27.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.27.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.28.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.28.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.28.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.28.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.28.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.28.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.28.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.29.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.29.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.29.attn.o": [
+  4,
+  256,
+  0
+ ],
+ "layers.29.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.29.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.29.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.30.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.30.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.30.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.30.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.30.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.30.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.30.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.31.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.31.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.31.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.31.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.31.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.31.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.31.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.32.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.32.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.32.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.32.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.32.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.32.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.32.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.33.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.33.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.33.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.33.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.33.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.33.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.33.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.34.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.34.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.34.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.34.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.34.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.34.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.34.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.35.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.35.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.35.attn.o": [
+  4,
+  256,
+  0
+ ],
+ "layers.35.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.35.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.35.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.36.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.36.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.36.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.36.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.36.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.36.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.36.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.37.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.37.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.37.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.37.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.37.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.37.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.37.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.38.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.38.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.38.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.38.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.38.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.38.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.38.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.39.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.39.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.39.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.39.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.39.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.39.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.39.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.40.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.40.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.40.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.40.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.40.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.40.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.40.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.41.attn.q": [
+  4,
+  42,
+  0
+ ],
+ "layers.41.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.41.attn.o": [
+  4,
+  256,
+  0
+ ],
+ "layers.41.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.41.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.41.ffn.down": [
+  4,
+  336,
+  0
+ ],
+ "layers.42.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.42.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.42.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.42.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.42.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.42.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.42.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.43.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.43.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.43.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.43.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.43.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.43.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.43.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.44.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.44.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.44.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.44.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.44.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.44.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.44.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.45.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.45.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.45.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.45.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.45.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.45.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.45.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.46.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.46.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.46.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.46.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.46.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.46.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.46.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.47.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.47.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.47.attn.o": [
+  4,
+  16,
+  0
+ ],
+ "layers.47.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.47.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.47.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.48.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.48.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.48.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.48.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.48.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.48.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.49.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.49.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.49.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.49.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.49.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.49.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.50.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.50.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.50.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.50.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.50.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.50.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.51.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.51.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.51.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.51.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.51.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.51.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.52.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.52.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.52.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.52.ffn.gate": [
+  4,
+  0,
+  672
+ ],
+ "layers.52.ffn.up": [
+  4,
+  0,
+  672
+ ],
+ "layers.52.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.53.attn.q": [
+  4,
+  21,
+  0
+ ],
+ "layers.53.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.53.ffn.gate": [
+  4,
+  0,
+  168
+ ],
+ "layers.53.ffn.up": [
+  4,
+  0,
+  168
+ ],
+ "layers.53.ffn.down": [
+  4,
+  84,
+  0
+ ],
+ "layers.54.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.54.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.54.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.54.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.54.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.54.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.54.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.55.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.55.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.55.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.55.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.55.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.55.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.55.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.56.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.56.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.56.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.56.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.56.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.56.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.56.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.57.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.57.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.57.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.57.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.57.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.57.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.57.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.58.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.58.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.58.attn.v": [
+  4,
+  84,
+  0
+ ],
+ "layers.58.attn.o": [
+  4,
+  128,
+  0
+ ],
+ "layers.58.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.58.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.58.ffn.down": [
+  4,
+  168,
+  0
+ ],
+ "layers.59.attn.q": [
+  4,
+  84,
+  0
+ ],
+ "layers.59.attn.k": [
+  4,
+  84,
+  0
+ ],
+ "layers.59.ffn.gate": [
+  4,
+  0,
+  336
+ ],
+ "layers.59.ffn.up": [
+  4,
+  0,
+  336
+ ],
+ "layers.59.ffn.down": [
+  4,
+  336,
+  0
+ ]
+}

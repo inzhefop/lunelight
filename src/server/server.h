@@ -1,0 +1,20 @@
+#pragma once
+#include <string>
+
+namespace lune {
+
+struct ServerSettings {
+    std::string weights = "models/lunelight/lunelight.bin", tokenizer = "models/lunelight/tokenizer.bin";
+    std::string chat_template = "models/G4-LuneLight-v1.1-31B/chat_template.jinja";
+    std::string host = "127.0.0.1";
+    int port = 8080, context = 65536;
+    std::string cache_folder = "cache";  // prompt cache on SSD, "": none
+    double cache_gb = 60;
+    std::string file;  // where these settings are stored
+    static ServerSettings load(const std::string& path);  // missing file or fields: defaults
+};
+
+// Runs the SillyTavern-compatible server (llama.cpp's API) and the statistics page. Does not return normally.
+int run_server(const ServerSettings& settings);
+
+}  // namespace lune

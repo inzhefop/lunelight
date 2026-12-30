@@ -18,7 +18,9 @@ MetalContext::MetalContext() {
     queue_ = [device_ newCommandQueue];
 
     NSError* error = nil;
-    NSURL* url = [NSURL fileURLWithPath:@LUNE_METALLIB_PATH];
+    // LUNE_METALLIB lets a long run keep its own copy while the build folder changes.
+    const char* other = std::getenv("LUNE_METALLIB");
+    NSURL* url = [NSURL fileURLWithPath:other ? @(other) : @LUNE_METALLIB_PATH];
     library_ = [device_ newLibraryWithURL:url error:&error];
     if (!library_) fatal("cannot load lunelight.metallib", error);
 }

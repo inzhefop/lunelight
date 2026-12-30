@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs a tool of build/work under the memory guard: lab/g lune-check ARGS...
+tool=$1; shift
+exec python3 "$(dirname "$0")/../scripts/guard.py" run "$(dirname "$0")/../build/work/$tool" "$@"

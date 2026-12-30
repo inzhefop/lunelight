@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lunelight: project summary</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root { --bg: #15141a; --card: #1e1c25; --ink: #efecf6; --soft: #a9a4b6; --line: #34313f; --accent: #a99bff; }
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: var(--bg); color: var(--ink); font: 10.4pt/1.5 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  .page { width: 210mm; height: 297mm; padding: 15mm 18mm 13mm; position: relative; overflow: hidden; break-after: page; background: var(--bg); display: flex; flex-direction: column; }
+  .page:last-child { break-after: auto; }
+  h1, h2 { font-family: ui-serif, "New York", Georgia, serif; font-weight: 500; letter-spacing: -.01em; text-wrap: balance; }
+  h1 { font-size: 45pt; line-height: 1; }
+  h2 { font-size: 23pt; line-height: 1.15; margin-bottom: 3mm; }
+  h3 { font-size: 11.5pt; font-weight: 650; margin: 0 0 1.2mm; }
+  p + p { margin-top: 2.2mm; }
+  .lead { font-size: 12.6pt; line-height: 1.48; color: var(--ink); max-width: 128mm; }
+  .soft, .note { color: var(--soft); }
+  .note { font-size: 8.8pt; line-height: 1.45; }
+  .moon { position: absolute; right: 13mm; top: 12mm; width: 46mm; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line); margin: 9mm 0; }
+  .stats div { padding: 4.5mm 4mm 4.2mm; border-left: 1px solid var(--line); }
+  .stats div:first-child { border: 0; padding-left: 0; }
+  .stats b { display: block; font: 500 23pt/1.05 ui-serif, "New York", Georgia, serif; margin-bottom: 1.4mm; white-space: nowrap; }
+  .stats span { color: var(--soft); font-size: 9pt; line-height: 1.35; display: block; }
+  .card { background: var(--card); border-radius: 3.5mm; padding: 6mm 6.5mm; }
+  .card h3 + .note { margin-bottom: 4mm; }
+  svg { display: block; width: 100%; font-family: -apple-system, "SF Pro Text", sans-serif; }
+  svg text { font-size: 12.5px; fill: var(--ink); }
+  svg .s { fill: var(--soft); font-size: 11.5px; } svg .v { font-weight: 650; } svg .f { font-weight: 650; font-size: 15px; }
+  .axis { stroke: var(--line); fill: none; }
+  .n { fill: none; stroke: #5b5669; } .n.ok { fill: #9085e9; stroke: none; } .nt { fill: var(--soft); } .nt.ok { fill: #15141a; font-weight: 650; }
+  .e { fill: none; stroke: #4a4557; stroke-width: 1.5; } .e.ok { stroke: #9085e9; stroke-width: 2.5; }
+  .legend { display: flex; align-items: center; gap: 2mm; font-size: 9pt; color: var(--soft); margin: 0 0 4mm; }
+  .legend i + i, .legend i:not(:first-child) { margin-left: 4mm; }
+  i { font-style: normal; } .legend i, td i { width: 3mm; height: 3mm; border-radius: .8mm; display: inline-block; } td i { margin-right: 2.2mm; vertical-align: -.2mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 9mm; }
+  .gap { margin-top: 7mm; } .gap-l { margin-top: 9mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.6pt; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--soft); font-weight: 500; font-size: 8.8pt; padding: 0 3mm 1.8mm 0; vertical-align: bottom; }
+  td svg { width: 66mm; margin-top: .9mm; } td { border-top: 1px solid var(--line); padding: 1.9mm 3mm 1.9mm 0; vertical-align: top; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; }
+  .flow div { border-top: 2px solid var(--accent); padding-top: 2.6mm; font-size: 9.4pt; line-height: 1.42; }
+  .flow b { display: block; font-size: 10pt; margin-bottom: .8mm; }
+  code { font: 9.2pt ui-monospace, Menlo, monospace; color: var(--accent); }
+  pre { font: 9.4pt/1.6 ui-monospace, Menlo, monospace; background: var(--card); border-radius: 2.5mm; padding: 3.4mm 5mm; margin: 2.5mm 0; }
+  ol { padding-left: 5mm; } li { margin-top: 1.3mm; }
+  footer { margin-top: auto; display: flex; justify-content: space-between; color: var(--soft); font-size: 8.4pt; padding-top: 4mm; }
+</style>
+
+<section class="page">
+  <svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="g"><stop offset=".35" stop-color="#9085e9" stop-opacity=".3"/><stop offset="1" stop-color="#9085e9" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/><path fill="#cfc8ff" d="M61 23a29 29 0 1 0 17 42A25 25 0 0 1 61 23z"/></svg>
+  <h1 style="margin-top:14mm">Lunelight</h1>
+  <p class="lead" style="margin-top:6mm">A program that runs one AI storytelling model on one Mac, as fast as that Mac allows. It works with the roleplay app SillyTavern and writes replies two to three times as fast as llama.cpp, the usual choice.</p>
+  <div class="stats">
+    <div><b>51 to 66</b><span>tokens per second in short chats. A token is about three quarters of a word</span></div>
+    <div><b>2.9×</b><span>the speed of llama.cpp in a 60K chat, where it slows down most</span></div>
+    <div><b>2.3 s</b><span>to reopen a 60K chat after a restart, instead of over two minutes</span></div>
+    <div><b>24 GB</b><span>of the Mac's 48 GB of memory, for chats of up to 64K tokens</span></div>
+  </div>
+  <div class="card">
+    <h3>Reply speed by chat length</h3>
+    <p class="note">Tokens per second, higher is better. Same Mac, same chats, same settings.</p>
+    {{LEGEND}}
+    {{SPEED}}
+  </div>
+  <div class="two gap">
+    <div><h3>What it runs</h3><p class="soft">LuneLight v1.1, a 31-billion-parameter model for stories and roleplay, on an M5 Max with 40 graphics cores.</p></div>
+    <div><h3>Why a new program</h3><p class="soft">General programs support hundreds of models and machines. Lunelight supports exactly one of each, so every part can be built around them.</p></div>
+  </div>
+  <footer><span>Lunelight project summary, 30 December 2026</span><span>1 / 4</span></footer>
+</section>
+
+<section class="page">
+  <h2>How it gets fast</h2>
+  <p class="lead" style="max-width:none">For every step, the Mac has to read the whole 20 GB model from memory. That limits it to about 30 steps per second, however fast it calculates. The way out is to get several words from each step.</p>
+  <div class="card gap">
+    <h3>Guess ahead, then check everything at once</h3>
+    <p class="note">Example of one step. Highlighted: the guesses that were accepted.</p>
+    {{TREE}}
+    <p class="soft" style="margin-top:4mm">A small helper model guesses how the sentence could continue, in up to 16 branching words. The large model checks them all in one step, which takes hardly longer than checking one. On average, about three tokens per step are kept, and four when the model is thinking. Wrong guesses cost a little time but never change the text.</p>
+  </div>
+  <div class="card gap">
+    <h3>What guessing adds</h3>
+    <p class="note">Tokens per second in a short chat, without thinking.</p>
+    {{STEPS}}
+  </div>
+  <div class="two gap">
+    <div><h3>Important parts get more precision</h3><p class="soft">Most of the model is stored in 4 bits per number, the parts that matter most in 6. Sorting by importance first keeps reading fast.</p></div>
+    <div><h3>A smaller chat memory</h3><p class="soft">The model's notes on the chat take up half the usual space. In long chats, they have to be read again for every step.</p></div>
+    <div><h3>No waiting between steps</h3><p class="soft">While the graphics chip works on one step, the processor prepares the next. Handing over takes about 0.4 of 61 milliseconds.</p></div>
+    <div><h3>Everything reserved at the start</h3><p class="soft">All memory is set aside when the program starts, so it can't run out halfway through a reply.</p></div>
+  </div>
+  <footer><span>How it gets fast</span><span>2 / 4</span></footer>
+</section>
+
+<section class="page">
+  <h2>Long chats</h2>
+  <p>Reading a long chat takes far longer than writing a reply, so Lunelight avoids reading anything twice. It keeps chats in memory and on the SSD.</p>
+  <table class="gap" style="margin-top:5mm">
+    <tr><th>In a 60K chat</th><th>Wait until the reply starts</th></tr>
+    <tr><td>Opening it for the very first time</td><td>about 2.3 minutes (llama.cpp: 3.9)</td></tr>
+    <tr><td>Another version of the last reply</td><td>0.2 seconds</td></tr>
+    <tr><td>After changing something about 3,000 characters back</td><td>2.4 seconds</td></tr>
+    <tr><td>After quitting and restarting the program</td><td>2.3 seconds</td></tr>
+  </table>
+  <h3 class="gap-l" style="margin-bottom:3mm">When a chat no longer fits</h3>
+  <p class="soft" style="margin-bottom:4.5mm">SillyTavern normally drops the oldest message on every turn, which forces a full new read each time. A small extension drops many at once instead. In a test with about 640 messages:</p>
+  <div class="flow">
+    <div><b>Chat nearly full</b><span class="soft">at 64K tokens, right after a reply</span></div>
+    <div><b>Summary</b><span class="soft">of the story so far, in about 30 seconds</span></div>
+    <div><b>Trim</b><span class="soft">the 166 oldest messages leave the prompt but stay in the chat</span></div>
+    <div><b>Read once</b><span class="soft">2.5 minutes, then replies start within a second again</span></div>
+  </div>
+  <h2 style="margin-top:8mm">Quality</h2>
+  <p>To fit into memory, every version of the model is rounded, and rounding shifts its word choices slightly. The measure below shows how far each version moves away from the original.</p>
+  <div class="card gap" style="margin-top:5mm">
+    <h3>Distance from the original model</h3>
+    <p class="note">KL divergence on six texts, without the 5% least stable words. Lower is better.</p>
+    <table>
+      <tr><th style="width:42mm">Version</th><th style="width:18mm">Size</th><th style="width:33mm">Same first choice<br>as the original</th><th>Distance</th></tr>
+      {{QUALITY_ROWS}}
+    </table>
+  </div>
+  <p class="gap" style="margin-top:5mm">The quality version is on par with llama.cpp's and takes about 5% more time per step than the default. On the 5% of words left out here, llama.cpp is still better.</p>
+  <footer><span>Long chats and quality</span><span>3 / 4</span></footer>
+</section>
+
+<section class="page">
+  <h2>What was tried</h2>
+  <p>Every idea had to win on roleplay chats, measured on this Mac.</p>
+  <table style="margin-top:5mm">
+    <tr><th style="width:52mm">Idea</th><th style="width:19mm">Result</th><th>What happened</th></tr>
+    <tr><td>Guesses in branches</td><td>Kept</td><td class="soft">The biggest gain: about three tokens per step instead of one</td></tr>
+    <tr><td>Half-size chat memory</td><td>Kept</td><td class="soft">Small loss in quality after two corrections</td></tr>
+    <tr><td>Rounding tuned on real stories</td><td>Kept</td><td class="soft">Cuts the distance from the original by more than half</td></tr>
+    <tr><td>Guessing only common words</td><td>Kept</td><td class="soft">About 3% faster in English. Other languages use the full list</td></tr>
+    <tr><td>Training the helper on this model</td><td>Dropped</td><td class="soft">Better on its practice texts, no gain in the benchmark</td></tr>
+    <tr><td>A smaller helper model</td><td>Dropped</td><td class="soft">Slower without thinking, barely faster with it</td></tr>
+    <tr><td>Always guessing the likeliest word</td><td>Dropped</td><td class="soft">56% of first guesses accepted instead of 61%</td></tr>
+  </table>
+  <div class="two gap-l">
+    <div><h3>What works today</h3><p class="soft">Writing, swiping, continuing, editing and stopping in SillyTavern. The chat cache, the extension, and a web page with statistics and settings. All 17 automatic tests pass.</p></div>
+    <div><h3>What is still open</h3><p class="soft">Group chats are untested, and so is another kind of helper model called DFlash. After minutes of full load, the Mac gets hot and replies can be up to 20% slower.</p></div>
+  </div>
+  <h2 style="margin-top:12mm">Getting started</h2>
+  <pre>cd ~/Code/lunelight
+./build/release/lunelight</pre>
+  <ol>
+    <li>In SillyTavern, choose Text Completion, API type llama.cpp and the address <code>http://127.0.0.1:8080</code>. Set the context to 65536.</li>
+    <li>Choose the Gemma 4 templates for context, instruct and reasoning, and turn on Auto-Parse.</li>
+    <li>For long chats, copy the <code>extension</code> folder to SillyTavern's third-party extensions as <code>lunelight</code>.</li>
+    <li>Open the same address in a browser for statistics and settings.</li>
+  </ol>
+  <p class="note gap">Details: <code>docs/BASELINE.md</code> has all measurements, <code>docs/PLAN.md</code> the milestones and experiments. Speeds are averages of two runs per chat and vary by a few percent.</p>
+  <footer><span>Results and first steps</span><span>4 / 4</span></footer>
+</section>
+</html>

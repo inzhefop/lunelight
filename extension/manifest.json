@@ -1,0 +1,10 @@
+{
+    "display_name": "Lunelight long chats",
+    "loading_order": 50,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "author": "Lunelight",
+    "version": "0.1.0",
+    "generate_interceptor": "lunelightInterceptor"
+}

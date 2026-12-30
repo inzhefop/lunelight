@@ -31,7 +31,7 @@ The only way past the ceiling is to get more than one token out of each pass. Th
 
 The first two rows come from different setups, so they suggest an order and do not prove it. M8 tests DFlash2 here.
 
-**Projection.** One round is about 37 ms to read 20 GB at 90% efficiency, 3-6 ms for long-context KV, and 3-5 ms of drafting: roughly 45-50 ms. At about 2.5 tokens per round that is **about 50 tok/s** at temperature 1. Treat it as a hypothesis until M4. The llama.cpp baseline is in [BASELINE.md](BASELINE.md): 27.6 tok/s at 2K and 11.2 tok/s at 60K.
+**Projection.** One round is about 37 ms to read 20 GB at 90% efficiency, 3-6 ms for long-context KV, and 3-5 ms of drafting: roughly 45-50 ms. At about 2.5 tokens per round that is **about 50 tok/s** at temperature 1. **Measured since:** 50-53 tok/s without thinking and 61-66 with thinking at 2K, 27-33 at 60K. A round takes longer than projected (62-66 ms at 2K) but yields more tokens (3.2 instead of 2.5). See [BASELINE.md](BASELINE.md).
 
 ## 2. Model-specific wins
 
@@ -45,11 +45,11 @@ The first two rows come from different setups, so they suggest an order and do n
 | Item | Size |
 |---|---:|
 | Target weights, ~5.2 bits | ~20 GB |
-| Global KV, V plus rotated K, fp16 | 3.4 GB |
-| Sliding KV, 4096-cell rings, fp16 | 3.4 GB |
+| Global KV, V plus rotated K, fp16 (now 8 bits: half) | 3.4 GB |
+| Sliding KV, 4096-cell rings, fp16 (now 8 bits: half) | 3.4 GB |
 | Drafter, 8-bit | 0.5 GB |
 | Scratch, logits, I/O staging | ~1.5 GB |
-| **Total** | **~29 GB** |
+| **Total** | **~29 GB** (measured now: 24.2 GB at 64K, 26.1 GB at 128K) |
 
 That leaves about 19 GB for macOS, SillyTavern and a browser. A 4096-cell ring allows rewinding up to 3072 tokens without recomputing anything. A plain 1024-cell ring would allow none.
 
@@ -88,35 +88,46 @@ Each one ends at a gate that must pass before the next starts.
 
 **M1. Correct forward pass.** Converter, tokenizer, and simple kernels for target and drafter. Reference logits come from a layer-streaming bf16 script.
 *Gate:* tokenizer matches HF on a large mixed corpus. bf16 layer outputs and logits match the reference within float tolerance, including past position 1024 and after a ring wraps.
+*Status, 2026-12-30:* gate met. Tokenizer: 26,254 texts, 35.7M tokens, no mismatches. Each layer alone is within 1e-5 of HF and the drafter within 4e-6. A full 1,400-token pass, in one chunk or in chunks of 128 with the ring wrapping, gives logits within 2.4e-4 (KL 5e-9). The reference path reads the published bf16 files directly, so the weight converter moves to M2, where the interleaved layout is defined.
 
 **M2. Fast kernels.** Interleaved weight layout, 1-row and 2-to-8-row matmul, large-batch prefill on the Neural Accelerators, single-pass global attention.
 *Gate:* 1-row decode reaches at least 85% of measured bandwidth, and 8 rows cost at most 1.2x of 1 row, both measured at 2K and at 60K. Same outputs as M1.
+*Status, 2026-12-30:* kernels done, gate partly met. A pass costs the same for 1 to 16 rows, which beats the second condition. Matrix products reach 450-490 GB/s, 76-83% of the measured bandwidth instead of 85%. A pass takes 44 ms with the 18 GB file and 48-50 ms with the 20 GB file at 2K, and about 15% more at 60K.
 
 **M3. Usable in SillyTavern.** Server, sampler chain, streaming, cancel, in-memory prefix reuse, basic statistics page.
 *Gate:* a long real chat works, including swipe, edit, continue and stop.
+*Status, 2026-12-30:* server, samplers, streaming, stop, edits, swipes and continue work in a test that sends what SillyTavern sends (`lab/server_test.py`). Also tried in SillyTavern 1.20.2 (a copy with empty data, driven through Chrome): connecting, replies, swipe, continue, edit and stop work.
 
 **M4. Speculative decoding.** Drafter loop, exact sampled acceptance, rollback, draft length chosen from drafter confidence.
 *Gate:* a statistical test shows the output distribution is unchanged, greedy output matches non-speculative output (apart from documented near-ties), and roleplay speed beats the M0 baseline.
+*Status, 2026-12-30:* works, with one correction to the gate. A statistical test covers the exact acceptance, and speed is 2.0x to 2.9x llama.cpp's best setting. Greedy output is not identical with and without drafts: at a few places the model reacts so strongly to rounding that even two passes without drafts disagree. `lune-check greedy` therefore compares drafted rounds, single tokens and plain passes on the same text. Over three weight files, drafted rounds differ from plain passes by a mean KL of 0.007 to 0.017, single tokens by 0.012 to 0.013, so drafting adds no measurable error.
 
 **M5. SSD prompt cache.** Snapshots, block store, eviction, crash safety.
 *Gate:* reopening a 60K chat after a restart shows the first token in about a second, and results match a cold prefill within float tolerance.
+*Status, 2026-12-30:* works. After a restart, a 16K chat shows its first token in 1.2 s and a 60K chat in 2.3 s instead of over two minutes. The gate asked for about a second at 60K.
 
 **M6. Quant tuning.** Measure each tensor group's KL cost per GB, solve for the best mix at ~20 GB, and compare with Q4_K_M, Q5_K_M and Q6_K at equal size. The imatrix uses roleplay text, not generic text.
 *Gate:* lower KL than Q5_K_M at a smaller size.
+*Status, 2026-12-30:* reached only just, and only with a separate file. `quality.bin` has a KL of 0.0151 with 21.7 GB of target weights, Q5_K_M 0.0154 with 21.85 GB (best 95% of positions). Over all positions it is worse (0.093 against 0.052), so call it on par. The default, `lunelight.bin`, is faster with 20.0 GB and 0.0218. About 0.010 of ours comes from the 8-bit activations and KV that make the engine fast; 6 bits everywhere (24.5 GB) gave 0.0120. An 8-bit head beat a 6-bit head at equal size (0.0151 against 0.0169). `mix.py` estimates 0.0139 for this file, 0.001 too low; at 20 GB it was 0.005 too low.
 
 **M7. SillyTavern extension and full web UI.** The extension keeps the prompt start fixed until the chat nears the limit, then drops a large block (proposed: 16K tokens) and updates the summary in the same turn. The web UI gets settings, a cache browser, and acceptance and timing charts.
 *Gate:* in a simulated chat that runs well past 64K, a full prefill happens only on trim turns, and the summary covers every dropped message.
+*Status, 2026-12-30:* the extension works in SillyTavern 1.20.2, at 8K and at 64K with 645 messages: the character still knew facts from dropped messages. At 64K the summary prompt reused 64,069 of 64,431 tokens and started after 1.2 s; reading the shortened chat (48.8K tokens) then took 150 s, once, and the next replies started within a second. Not yet run in group chats. The web page shows statistics and changes the settings; tested in Chrome. It has no cache browser and no charts.
 
 **M8. Experiments.** Keep only what wins on the roleplay benchmark.
 
-| Experiment | Idea | Expectation |
+| Experiment | Idea | Result |
 |---|---|---|
-| Token trees | Spend spare verify rows on alternative branches | Best remaining candidate at temperature 1 |
-| GPU-resident loop | Accept and start the next round without a CPU round trip | Small, steady gain |
-| Drafter tuned on LuneLight | Distill on LuneLight's own replies | Small: the same step gained Scotoma about 2% |
-| Drafter head shortlist | Avoid the full 262144-token head per draft step | Cheaper drafting |
-| DFlash2 | Block drafting, needs its own KV and prefill | Uncertain on roleplay |
-| 8-bit KV | Halve KV reads at long context | Helps near 64K |
+| Token trees | Spend spare verify rows on alternative branches | **Kept.** 16 nodes, chosen on the GPU: 3.2 tokens per round, 4.1 with thinking |
+| GPU-resident loop | Accept and start the next round without a CPU round trip | **Kept in part.** Drafting and checking share one command buffer and the next round is encoded ahead. About 0.4 ms of CPU time per round is left |
+| 8-bit KV | Halve KV reads at long context | **Kept.** Half the memory. Fixed factors per dim and unsigned attention weights brought the quality back |
+| 6 bits for important rows only | Sort dims and neurons, spend bits on the important end | **Kept** |
+| Calibrated rounding | Round with real inputs in mind | **Kept** |
+| Best guesses instead of sampled ones | Draft the drafter's top tokens | No: the first guess is accepted in 56% of cases instead of 61% (thinking: 71% and 75%) |
+| Drafter tuned on LuneLight | Distill on LuneLight's own replies (58 scenes) | No: better on held-out scenes (0.690 to 0.708 overlap), but not on the benchmark |
+| Drafter with 6 or 4 bits | Read less per draft step | No: over five seeds, 4 bits gave 51.9 instead of 54.7 tok/s without thinking and 55.0 instead of 54.0 with it. 6 bits was slower in both |
+| Drafter head shortlist | Avoid the full 262144-token head per draft step | **Kept.** 86,944 tokens cover 99.8% of the target's probability in English. Saves 0.35 ms per draft step, about 3% per round, at the same acceptance (0.633 and 0.634). Texts in which more than 2% of the tokens are missing, such as German or code, use the full head |
+| DFlash2 | Block drafting, needs its own KV and prefill | Not tried. Its published 2.65 tokens per pass (greedy, another setup) are below our 3.1 at temperature 1. We only found the older DFlash for Gemma 4 31B |
 
 Not planned: Neural Engine or CPU offload (they share the same memory bandwidth), and layer skipping (changes the output).
 
@@ -126,7 +137,7 @@ Not planned: Neural Engine or CPU offload (they share the same memory bandwidth)
 - **Context overflow defeats every prompt cache.** Once a chat exceeds 64K, SillyTavern drops the oldest messages on each turn, which changes the prompt right after the system block and forces a near-complete prefill every time. The extension in M7 trims in large steps instead.
 - **Early-prompt changes do the same.** A summary that updates on its own schedule, lorebook entries placed before the chat, vector storage and random macros all invalidate the cache from that point. The web UI should show where each prompt diverged.
 - **Thermals.** Long sessions may throttle. Benchmarks must report sustained speed as well as the first run.
-- **Wired memory limit.** It is currently set to all 48 GB, so an oversized allocation can freeze the Mac. The engine checks its own budget at startup.
+- **Wired memory limit.** It was raised on this Mac (43 GB now, earlier all 48 GB), so an oversized allocation can freeze it. The engine checks its own budget at startup.
 
 ## 8. Open questions
 
