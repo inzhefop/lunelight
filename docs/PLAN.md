@@ -133,6 +133,7 @@ Each one ends at a gate that must pass before the next starts.
 | Reading weights ahead | Load the next matrix into the chip's cache during attention | No: the same speed or slower, although a second read of up to 48 MB is about 1.6 times as fast |
 | Two weight tiles at once | Start two products before using either | No: 4-7% faster for small matrices alone, slower for large ones, no gain in the engine |
 | Skipping more chunks | Raise the limit below which attention ignores a chunk of old tokens (1e-6) | No: at 60K nothing gets faster up to 1e-4, and from 3e-4 on the KL rises to 0.06 and more |
+| Scales in 8 bits | One byte (sign and logarithm) instead of fp16 per 64 weights | No: the file is 2.4% smaller, but a round only 1.2% faster (50.5 instead of 51.1 ms at 2K, four alternating runs), and the KL (best 95%) rises from 0.0218 to 0.0290. `fast.bin` buys 6% for 0.0319. New calibration would win back some of it (not tried), at 45-50 minutes per weight file. Next to the weights, the scales break the alignment of the tiles and cost 3%, so they have to sit at the end of each panel. Code: `lab/scales8.patch` |
 | DFlash and MTP together | Mix both distributions for the first levels of the tree | No: up to 3.45 tokens per round, but the extra pass costs more than that gains (median -1.9 tok/s for the best mix). Scripts: `lab/dflash.py`, `lab/dflash_mix.py` |
 
 Not planned: Neural Engine or CPU offload (they share the same memory bandwidth), and layer skipping (changes the output).

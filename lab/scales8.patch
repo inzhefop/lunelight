@@ -1,0 +1,281 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-30 15:21:57
++++ b/CMakeLists.txt	2026-12-30 15:21:57
+@@ -92,3 +92,6 @@
+     add_test(NAME ${t} COMMAND lune-tests ${t})
+   endforeach()
+ endforeach()
++
++add_executable(lune-transcode tools/transcode.cpp)
++target_link_libraries(lune-transcode PRIVATE lune)
+diff -ruN a/kernels/engine.metal b/kernels/engine.metal
+--- a/kernels/engine.metal	2026-12-30 15:21:57
++++ b/kernels/engine.metal	2026-12-30 15:21:57
+@@ -10,6 +10,9 @@
+ constant constexpr int kTileOut = 32, kTileIn = 64;
+ constant constexpr float kEps = 1e-6f;
+ 
++// One byte per scale: sign, then a logarithm in 7 bits (src/model/quant.h).
++inline float4 tile_scale(uchar4 c) { return as_type<float4>(as_type<uint4>(exp2(float4(c & 127) * LUNE_SCALE_STEP + LUNE_SCALE_LOW)) | (uint4(c >> 7) << 31)); }
++
+ // How a cooperative destination tile is spread over the 32 lanes: vectors of 4 adjacent columns. This is what the M5 does,
+ // not something Metal promises; the test engine_lane_layout checks it.
+ struct Lane {
+@@ -23,7 +26,7 @@
+ inline float row_sum(float v) { v += simd_shuffle_xor(v, 1); return v + simd_shuffle_xor(v, 8); }
+ 
+ template <int M, int Bits, int Q>
+-inline void accumulate(device int8_t* x, device const float* xs, device uchar* tile, int in, Lane at, thread float4 (&total)[Q]) {
++inline void accumulate(device int8_t* x, device const float* xs, device uchar* tile, device const uchar* scales, int in, Lane at, thread float4 (&total)[Q]) {
+     constexpr auto desc = matmul2d_descriptor(M, kTileOut, kTileIn, false, true, false, matmul2d_descriptor::mode::multiply);
+     matmul2d<desc, execution_simdgroup> op;
+     using XT = tensor<device int8_t, extents<int, kTileIn, M>, tensor_inline>;
+@@ -43,11 +46,12 @@
+         #pragma clang loop unroll(full)
+         for (int i = 0; i < Q * 4; ++i) acc[i] = acc[i] * 4 + low[i];
+     }
+-    device const half4* s = (device const half4*)(tile + kTileOut * Bits * 8 + at.col * 2);
++    device const uchar4* s = (device const uchar4*)(scales + at.col);
++    const float4 decoded[2] = {tile_scale(s[0]), tile_scale(s[4])};
+     #pragma clang loop unroll(full)
+     for (int j = 0; j < Q; ++j) {
+         const float4 v = float4(acc[j * 4], acc[j * 4 + 1], acc[j * 4 + 2], acc[j * 4 + 3]);
+-        total[j] += v * (float4(s[vector_col<kTileOut>(j) / 4]) * xs[at.row + vector_row<kTileOut>(j)]);
++        total[j] += v * (decoded[vector_col<kTileOut>(j) / 16] * xs[at.row + vector_row<kTileOut>(j)]);
+     }
+ }
+ 
+@@ -79,18 +83,21 @@
+     const int groups = a.in / kTileIn;
+     float4 total[Q] = {};
+     if constexpr (Bits == 0) {
+-        constexpr uint tile4 = kTileOut * (4 * 8 + 2), tile6 = kTileOut * (6 * 8 + 2);
+-        device uchar* p = w + ulong(tg.x) * (a.coarse * tile4 + (groups - a.coarse) * tile6);
++        constexpr uint tile4 = kTileOut * 4 * 8, tile6 = kTileOut * 6 * 8;
++        const uint data = a.coarse * tile4 + (groups - a.coarse) * tile6;
++        device uchar* p = w + ulong(tg.x) * (data + groups * kTileOut);
++        device const uchar* scales = p + data;
+         int g = sg;
+         for (; g < a.coarse; g += nsg)
+-            accumulate<M, 4>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + g * tile4, a.in, at, total);
++            accumulate<M, 4>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + g * tile4, scales + g * kTileOut, a.in, at, total);
+         for (; g < groups; g += nsg)
+-            accumulate<M, 6>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + a.coarse * tile4 + (g - a.coarse) * tile6, a.in, at, total);
++            accumulate<M, 6>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + a.coarse * tile4 + (g - a.coarse) * tile6, scales + g * kTileOut, a.in, at, total);
+     } else {
+-        constexpr uint tile = kTileOut * (Bits * 8 + 2);
+-        device uchar* p = w + ulong(tg.x) * groups * tile;
++        constexpr uint tile = kTileOut * Bits * 8;
++        device uchar* p = w + ulong(tg.x) * groups * (tile + kTileOut);
++        device const uchar* scales = p + groups * tile;
+         for (int g = groups * sg / nsg, end = groups * (sg + 1) / nsg; g < end; ++g)
+-            accumulate<M, Bits>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + g * tile, a.in, at, total);
++            accumulate<M, Bits>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + g * tile, scales + g * kTileOut, a.in, at, total);
+     }
+     combine(total, shared, sg, nsg, lane);
+     if (sg != 0) return;
+@@ -114,14 +121,15 @@
+     const int first = tg.y * M;
+     if (first >= pass.rows) return;
+     constexpr int Q = M * kTileOut / 128, R = M / 8;
+-    constexpr uint tile = kTileOut * (Bits * 8 + 2);
++    constexpr uint tile = kTileOut * Bits * 8;
+     threadgroup float* peaks = (threadgroup float*)(shared + 4 * 32 * Q);  // [2][M]
+     const Lane at(lane);
+     const int groups = a.in / kTileIn, h = sg & 1;
+-    device uchar* p = (sg < 2 ? gate : up) + ulong(tg.x * 2 + h) * groups * tile;
++    device uchar* p = (sg < 2 ? gate : up) + ulong(tg.x * 2 + h) * groups * (tile + kTileOut);
++    device const uchar* scales = p + groups * tile;
+     float4 v[Q] = {};
+     for (int g = 0; g < groups; ++g)
+-        accumulate<M, Bits>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + g * tile, a.in, at, v);
++        accumulate<M, Bits>(x + first * a.in + g * kTileIn, xs + g * LUNE_ROWS + first, p + g * tile, scales + g * kTileOut, a.in, at, v);
+     if (sg >= 2)
+         #pragma clang loop unroll(full)
+         for (int j = 0; j < Q; ++j) shared[(h * 32 + lane) * Q + j] = v[j];
+@@ -228,10 +236,12 @@
+ kernel void embed(device const int* tokens [[buffer(0)]], device const uchar* w [[buffer(1)]], device float* h [[buffer(2)]],
+                   constant int& dim [[buffer(3)]], constant float& scale [[buffer(4)]], uint2 id [[thread_position_in_grid]]) {  // group, row
+     const uint token = max(tokens[id.y], 0);
+-    constexpr uint tile = kTileOut * (Bits * 8 + 2);
+-    device const uchar* t = w + (ulong(token / 32) * (dim / 64) + id.x) * tile;
++    constexpr uint tile = kTileOut * Bits * 8;
++    device const uchar* panel = w + ulong(token / 32) * (dim / 64) * (tile + kTileOut);
++    device const uchar* t = panel + id.x * tile;
++    device const uchar* scales = panel + dim / 64 * tile + id.x * kTileOut;
+     const uint o = token % 32;
+-    const float s = float(((device const half*)(t + kTileOut * Bits * 8))[o]) * scale;
++    const float s = tile_scale(uchar4(scales[o])).x * scale;
+     device float* out = h + ulong(id.y) * dim + id.x * 64;
+     for (int i = 0; i < 64; ++i) {
+         int q;
+@@ -647,8 +657,10 @@
+     const int groups = dim / 64;
+     if (int(id.x) < groups) {
+         const uint token = step.token[id.y], o = token % 32;
+-        device const uchar* t = w + (ulong(token / 32) * groups + id.x) * (kTileOut * (Bits * 8 + 2));
+-        const float s = float(((device const half*)(t + kTileOut * Bits * 8))[o]) * scale;
++        device const uchar* panel = w + ulong(token / 32) * groups * (kTileOut * (Bits * 8 + 1));
++        device const uchar* t = panel + id.x * (kTileOut * Bits * 8);
++        device const uchar* scales = panel + groups * (kTileOut * Bits * 8) + id.x * kTileOut;
++        const float s = tile_scale(uchar4(scales[o])).x * scale;
+         for (int i = 0; i < 64; ++i) {
+             int q;
+             if (Bits == 8) {
+diff -ruN a/kernels/engine_types.h b/kernels/engine_types.h
+--- a/kernels/engine_types.h	2026-12-30 15:21:57
++++ b/kernels/engine_types.h	2026-12-30 15:21:57
+@@ -4,6 +4,9 @@
+ #define LUNE_ROWS 64      // most rows in one pass; also the row stride of activation scales
+ #define LUNE_CHUNK 64     // KV cells handled as one unit by attention
+ 
++#define LUNE_SCALE_STEP (11.2f / 127)
++#define LUNE_SCALE_LOW (-15.6f)
++
+ struct MatmulArgs {
+     int in, out;
+     int coarse;         // mixed matrices: tiles per panel with 4 bits, the rest has 6
+diff -ruN a/src/model/quant.cpp b/src/model/quant.cpp
+--- a/src/model/quant.cpp	2026-12-30 15:21:57
++++ b/src/model/quant.cpp	2026-12-30 15:21:57
+@@ -1,4 +1,5 @@
+ #include "model/quant.h"
++#include "../kernels/engine_types.h"
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -6,6 +7,12 @@
+ 
+ namespace lune::quant {
+ 
++uint8_t scale_code(float s) {
++    const float c = s == 0 ? 0 : std::clamp(std::nearbyintf((std::log2(std::fabs(s)) - LUNE_SCALE_LOW) / LUNE_SCALE_STEP), 0.0f, 127.0f);
++    return uint8_t(int(c) | (s < 0 ? 128 : 0));
++}
++float scale_value(uint8_t c) { return (c & 128 ? -1.0f : 1.0f) * std::exp2(float(c & 127) * LUNE_SCALE_STEP + LUNE_SCALE_LOW); }
++
+ float fit_group(const float* w, const float* importance, int bits, int8_t* q) {
+     const float lo = float(min_q(bits)), hi = float(max_q(bits));
+     float peak = 0;
+@@ -57,14 +64,12 @@
+             high[i / 2] = uint8_t(high[i / 2] | (h & 15) << (4 * (i & 1)));
+         }
+     }
+-    const __fp16 s = __fp16(scale);
+-    std::memcpy(bytes + size_t(kTileOut) * size_t(bits * 8) + size_t(o) * 2, &s, 2);
++    bytes[size_t(kTileOut) * size_t(bits * 8) + size_t(o)] = scale_code(scale);
+ }
+ 
+ void load_group(const std::byte* tile, int o, int bits, float* w) {
+     const auto* bytes = reinterpret_cast<const uint8_t*>(tile);
+-    __fp16 s;
+-    std::memcpy(&s, bytes + size_t(kTileOut) * size_t(bits * 8) + size_t(o) * 2, 2);
++    const float s = scale_value(bytes[size_t(kTileOut) * size_t(bits * 8) + size_t(o)]);
+     for (int i = 0; i < kTileIn; ++i) {
+         int q;
+         if (bits == 8) {
+diff -ruN a/src/model/quant.h b/src/model/quant.h
+--- a/src/model/quant.h	2026-12-30 15:21:57
++++ b/src/model/quant.h	2026-12-30 15:21:57
+@@ -14,7 +14,7 @@
+ 
+ inline constexpr int kTileOut = 32, kTileIn = 64;
+ 
+-constexpr size_t tile_bytes(int bits) { return size_t(kTileOut) * size_t(bits * 8 + 2); }
++constexpr size_t tile_bytes(int bits) { return size_t(kTileOut) * size_t(bits * 8 + 1); }
+ constexpr int group_bits(size_t group, size_t groups, int fine) { return group + size_t(fine) >= groups ? 6 : 4; }
+ constexpr size_t group_offset(size_t group, size_t groups, int fine) {
+     const size_t coarse = groups - size_t(fine);
+@@ -40,6 +40,9 @@
+ 
+ // Best scale and integers for one group of 64 weights, by weighted squared error. importance may be null.
+ float fit_group(const float* w, const float* importance, int bits, int8_t* q);
++
++uint8_t scale_code(float scale);
++float scale_value(uint8_t code);
+ 
+ // Stores one group (64 inputs of one output) into its tile.
+ void store_group(std::byte* tile, int out_in_tile, int bits, const int8_t* q, float scale);
+diff -ruN a/src/model/weights.cpp b/src/model/weights.cpp
+--- a/src/model/weights.cpp	2026-12-30 15:21:57
++++ b/src/model/weights.cpp	2026-12-30 15:21:57
+@@ -33,7 +33,7 @@
+ }
+ 
+ void WeightIndex::write(int fd) const {
+-    nlohmann::json j{{"format", "lunelight-2"}, {"data_bytes", data_bytes}};
++    nlohmann::json j{{"format", "lunelight-3"}, {"data_bytes", data_bytes}};
+     for (const auto& [name, e] : entries) j["tensors"][name] = {e.offset, e.bytes, e.out, e.in, e.bits, e.fine_in, e.fine_out};
+     std::string text = j.dump();
+     if (text.size() >= kHeaderBytes) fail("weight header is too large");
+@@ -46,7 +46,7 @@
+     std::string text(kHeaderBytes, '\0');
+     if (!f.read(text.data(), std::streamsize(text.size()))) fail("cannot read " + path + ", run lune-convert first");
+     const auto j = nlohmann::json::parse(text, nullptr, false);
+-    if (j.is_discarded() || j.value("format", "") != "lunelight-2") fail("not a Lunelight weight file: " + path);
++    if (j.is_discarded() || j.value("format", "") != "lunelight-3") fail("not a Lunelight weight file: " + path);
+     WeightIndex index;
+     index.data_start = kHeaderBytes;
+     index.data_bytes = j["data_bytes"];
+diff -ruN a/tools/transcode.cpp b/tools/transcode.cpp
+--- a/tools/transcode.cpp	1970-01-01 01:00:00
++++ b/tools/transcode.cpp	2026-12-30 15:21:57
+@@ -0,0 +1,58 @@
++// lune-transcode OLD.bin NEW.bin: a lunelight-2 file with byte scales
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#include <atomic>
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <fstream>
++#include <thread>
++#include <vector>
++#include "model/quant.h"
++#include "model/weights.h"
++#include "nlohmann/json.hpp"
++using namespace lune;
++static size_t old_tile(int bits) { return size_t(32 * (bits * 8 + 2)); }
++int main(int, char** v) {
++    std::string text(16 * 16384, 0);
++    std::ifstream(v[1], std::ios::binary).read(text.data(), long(text.size()));
++    const auto j = nlohmann::json::parse(text);
++    WeightIndex out;
++    for (const auto& [n, t] : j["tensors"].items()) out.add(n, t[2], t[3], t[4], t[5], t[6]);
++    const int in = open(v[1], O_RDONLY), fd = open(v[2], O_RDWR | O_CREAT | O_TRUNC, 0644);
++    if (ftruncate(fd, off_t(out.data_start + out.data_bytes))) return 1;
++    out.write(fd);
++    size_t clipped = 0, count = 0; double sq = 0;
++    for (const auto& [n, t] : j["tensors"].items()) {
++        const size_t bytes = t[1];
++        std::vector<char> a(bytes);
++        for (size_t at = 0; at < bytes;) at += size_t(pread(in, &a[at], std::min(bytes - at, size_t(1) << 30), off_t(text.size() + size_t(t[0]) + at)));
++        const WeightEntry& e = out.at(n);
++        std::vector<char> b(e.bytes);
++        if (e.bits == 32) b = a;
++        else {
++            const char* from = a.data(); char* to = b.data();
++            const int panels = e.out / 32; const size_t groups = size_t(e.in / 64);
++            for (int p = 0; p < panels; ++p) {
++              size_t data = 0;
++              for (size_t g = 0; g < groups; ++g) data += size_t(quant::bits_at(e.bits, e.fine_in, e.fine_out, p, panels, g, groups)) * 256;
++              char* scales = to + data;
++              for (size_t g = 0; g < groups; ++g) {
++                const int bits = quant::bits_at(e.bits, e.fine_in, e.fine_out, p, panels, g, groups);
++                std::memcpy(to, from, size_t(bits) * 256);
++                for (int o = 0; o < 32; ++o) {
++                    __fp16 s; std::memcpy(&s, from + bits * 256 + o * 2, 2);
++                    const uint8_t c = quant::scale_code(s); scales[g * 32 + size_t(o)] = char(c);
++                    if (s != 0) { const double r = quant::scale_value(c) / s - 1; sq += r * r; ++count; clipped += std::fabs(r) > .035; }
++                }
++                from += old_tile(bits), to += bits * 256;
++              }
++              to += groups * 32;
++            }
++            if (from != a.data() + a.size() || to != b.data() + b.size()) return std::puts("size mismatch"), 1;
++        }
++        for (size_t at = 0; at < b.size();) at += size_t(pwrite(fd, &b[at], std::min(b.size() - at, size_t(1) << 30), off_t(out.data_start + e.offset + at)));
++    }
++    std::printf("%.3f GB, scale error rms %.4f, clipped %zu of %zu\n", double(out.data_bytes) / 1e9, std::sqrt(sq / double(count)), clipped, count);
++}
