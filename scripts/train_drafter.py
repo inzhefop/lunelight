@@ -135,6 +135,8 @@ def main():
     files = sorted(data.glob("*.bin"))
     random.Random(1).shuffle(files)
     test, train = files[:HELD_OUT], files[HELD_OUT:]
+    if len(sys.argv) > 5:  # another folder with the held-out texts
+        test, train = sorted(Path(sys.argv[5]).glob("*.bin")), [f for f in files if not (Path(sys.argv[5]) / f.name).exists()]
     w = mx.load(str(BASE / "model.safetensors"))
     head = w.pop("model.embed_tokens.weight")
     index = json.loads((ROOT / "models/G4-LuneLight-v1.1-31B/model.safetensors.index.json").read_text())["weight_map"]

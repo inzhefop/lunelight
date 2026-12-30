@@ -54,8 +54,8 @@
   <h1 style="margin-top:14mm">Lunelight</h1>
   <p class="lead" style="margin-top:6mm">A program that runs one AI storytelling model on one Mac, as fast as that Mac allows. It works with the roleplay app SillyTavern and writes replies two to three times as fast as llama.cpp, the usual choice.</p>
   <div class="stats">
-    <div><b>51 to 66</b><span>tokens per second in short chats. A token is about three quarters of a word</span></div>
-    <div><b>2.9×</b><span>the speed of llama.cpp in a 60K chat, where it slows down most</span></div>
+    <div><b>54 to 74</b><span>tokens per second in short chats. A token is about three quarters of a word</span></div>
+    <div><b>3.2×</b><span>the speed of llama.cpp in a 60K chat, where it slows down most</span></div>
     <div><b>2.3 s</b><span>to reopen a 60K chat after a restart, instead of over two minutes</span></div>
     <div><b>24 GB</b><span>of the Mac's 48 GB of memory, for chats of up to 64K tokens</span></div>
   </div>
@@ -89,7 +89,7 @@
   <div class="two gap">
     <div><h3>Important parts get more precision</h3><p class="soft">Most of the model is stored in 4 bits per number, the parts that matter most in 6. Sorting by importance first keeps reading fast.</p></div>
     <div><h3>A smaller chat memory</h3><p class="soft">The model's notes on the chat take up half the usual space. In long chats, they have to be read again for every step.</p></div>
-    <div><h3>No waiting between steps</h3><p class="soft">While the graphics chip works on one step, the processor prepares the next. Handing over takes about 0.4 of 61 milliseconds.</p></div>
+    <div><h3>No waiting between steps</h3><p class="soft">While the graphics chip works on one step, the processor prepares the next. Handing over takes about 0.4 of 57 milliseconds.</p></div>
     <div><h3>Everything reserved at the start</h3><p class="soft">All memory is set aside when the program starts, so it can't run out halfway through a reply.</p></div>
   </div>
   <footer><span>How it gets fast</span><span>2 / 4</span></footer>
@@ -100,7 +100,7 @@
   <p>Reading a long chat takes far longer than writing a reply, so Lunelight avoids reading anything twice. It keeps chats in memory and on the SSD.</p>
   <table class="gap" style="margin-top:5mm">
     <tr><th>In a 60K chat</th><th>Wait until the reply starts</th></tr>
-    <tr><td>Opening it for the very first time</td><td>about 2.3 minutes (llama.cpp: 3.9)</td></tr>
+    <tr><td>Opening it for the very first time</td><td>about 2.1 minutes (llama.cpp: 3.9)</td></tr>
     <tr><td>Another version of the last reply</td><td>0.2 seconds</td></tr>
     <tr><td>After changing something about 3,000 characters back</td><td>2.4 seconds</td></tr>
     <tr><td>After quitting and restarting the program</td><td>2.3 seconds</td></tr>
@@ -136,7 +136,8 @@
     <tr><td>Half-size chat memory</td><td>Kept</td><td class="soft">Small loss in quality after two corrections</td></tr>
     <tr><td>Rounding tuned on real stories</td><td>Kept</td><td class="soft">Cuts the distance from the original by more than half</td></tr>
     <tr><td>Guessing only common words</td><td>Kept</td><td class="soft">About 3% faster in English. Other languages use the full list</td></tr>
-    <tr><td>Training the helper on this model</td><td>Dropped</td><td class="soft">Better on its practice texts, no gain in the benchmark</td></tr>
+    <tr><td>Faster look at old messages</td><td>Kept</td><td class="soft">About 6% faster in short chats, and long chats gain too</td></tr>
+    <tr><td>Training the helper on this model</td><td>Dropped</td><td class="soft">Looked better on paper, but was slower in real replies</td></tr>
     <tr><td>A smaller helper model</td><td>Dropped</td><td class="soft">Slower without thinking, barely faster with it</td></tr>
     <tr><td>Always guessing the likeliest word</td><td>Dropped</td><td class="soft">56% of first guesses accepted instead of 61%</td></tr>
   </table>

@@ -5,9 +5,9 @@ import pathlib, subprocess, tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 OURS, OTHER = "#9085e9", "#c98500"  # checked for color blindness on this background
 
-SPEED = [("Short chat", "2K tokens", 24.2, 50.5), ("Short chat, thinking", "2K tokens", 32.3, 65.6), ("Medium chat", "16K tokens", 17.6, 45.9),
-         ("Medium chat, thinking", "16K tokens", 24.6, 58.9), ("Long chat", "60K tokens", 11.2, 32.5)]
-STEPS = [("llama.cpp, one word at a time", 15.9, OTHER), ("Lunelight, one word at a time", 18.6, OURS), ("llama.cpp with guessing", 24.2, OTHER), ("Lunelight with guessing", 50.5, OURS)]
+SPEED = [("Short chat", "2K tokens", 24.2, 54.1), ("Short chat, thinking", "2K tokens", 32.3, 74.0), ("Medium chat", "16K tokens", 17.6, 50.1),
+         ("Medium chat, thinking", "16K tokens", 24.6, 65.7), ("Long chat", "60K tokens", 11.2, 35.6)]
+STEPS = [("llama.cpp, one word at a time", 15.9, OTHER), ("Lunelight, one word at a time", 19.4, OURS), ("llama.cpp with guessing", 24.2, OTHER), ("Lunelight with guessing", 54.1, OURS)]
 QUALITY = [("llama.cpp Q5_K_M", "21.9 GB", 0.0154, "93.7%", OTHER), ("Lunelight, quality", "21.7 GB", 0.0151, "93.3%", OURS), ("Lunelight, default", "20.0 GB", 0.0218, "93.0%", OURS), ("Lunelight, fast", "18.3 GB", 0.0319, "91.1%", OURS)]
 
 
@@ -27,7 +27,7 @@ def speed_chart():
         y = top + i * row
         s += f'<text class="t" x="0" y="{y + 15}">{name}</text><text class="s" x="0" y="{y + 30}">{size}</text>'
         for k, (v, c, cls) in enumerate(((ours, OURS, "v"), (other, OTHER, "s"))):
-            w = v / 70 * width
+            w = v / 80 * width
             s += bar(left, y + k * 18, w, 16, c) + f'<text class="{cls}" x="{left + w + 7:.1f}" y="{y + k * 18 + 12.5}">{whole(v)}</text>'
         s += f'<text class="f" x="680" y="{y + 23}" text-anchor="end">{ours / other:.1f}×</text>'
     h = top + row * len(SPEED) - 10

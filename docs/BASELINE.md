@@ -4,16 +4,16 @@ Measured 2026-12-30 on the same machine with the same prompts and sampling (temp
 
 | Context | Reply type | llama.cpp | Lunelight | Factor |
 |---|---|---:|---:|---:|
-| 2K | no thinking | 24.2 | **50.5** | 2.1x |
-| 2K | thinking | 32.3 | **65.6** | 2.0x |
-| 16K | no thinking | 17.6 | **45.9** | 2.6x |
-| 16K | thinking | 24.6 | **58.9** | 2.4x |
-| 60K | no thinking | 11.2 | **32.5** | 2.9x |
-| 2K | no thinking, without drafter | 15.9 | 18.6 | 1.2x |
+| 2K | no thinking | 24.2 | **54.1** | 2.2x |
+| 2K | thinking | 32.3 | **74.0** | 2.3x |
+| 16K | no thinking | 17.6 | **50.1** | 2.8x |
+| 16K | thinking | 24.6 | **65.7** | 2.7x |
+| 60K | no thinking | 11.2 | **35.6** | 3.2x |
+| 2K | no thinking, without drafter | 15.9 | 19.4 | 1.2x |
 
-- The table is from before two attention speedups on the same day (docs/PLAN.md, M8). In alternating runs against that version, with a browser also using the GPU, replies at 2K are 6% faster (53.6 against 50.6 tok/s, three runs each). At 60K the round time in `lune-bench` is about 15% lower; real replies there gained 1 to 16% in three noisy comparisons. The table has not been measured again on a quiet machine.
-- Prompt reading over the full 59K prompt: 403-446 tok/s against 252, so about 2.3 instead of 3.9 minutes.
-- Heat matters. With breaks between runs, 2K without thinking reaches 52-53 tok/s, right after a long job 44-49. With thinking, five seeds in a row (minutes of full load) averaged 54 instead of 61-66. Earlier 60K runs on a hotter machine gave 27.3 to 30.0.
+- The Lunelight column was measured after the attention speedups of the same day (docs/PLAN.md, M8), with 45 s breaks. Before them it was 50.5, 65.6, 45.9, 58.9, 32.5 and 18.6. In alternating runs at 2K the new version was 6% faster (53.6 against 50.6 tok/s); the rest of the difference may come from heat and other programs.
+- Prompt reading over the full 59K prompt: 469 tok/s against 252, so about 2.1 instead of 3.9 minutes. With other programs using the GPU it was as low as 373.
+- Heat matters. Before the speedups, 2K without thinking reached 52-53 tok/s with breaks between runs and 44-49 right after a long job. With thinking, five seeds in a row (minutes of full load) averaged 54 instead of 61-66. Earlier 60K runs on a hotter machine gave 27.3 to 30.0.
 - `fast.bin` (18.8 GB): 56 tok/s where `lunelight.bin` reaches 52 in alternating runs.
 
 ## Quality
