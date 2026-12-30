@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="sky" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#4a3a8c"/><stop offset=".45" stop-color="#231a4a"/><stop offset="1" stop-color="#0c0819"/></linearGradient>
+<radialGradient id="halo" cx="450" cy="560" r="440" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff8a4a" stop-opacity=".6"/><stop offset=".5" stop-color="#e0508a" stop-opacity=".24"/><stop offset="1" stop-color="#7a4ae0" stop-opacity="0"/></radialGradient>
+<linearGradient id="moon" x1="300" y1="280" x2="640" y2="800" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff3d6"/><stop offset=".45" stop-color="#ffc276"/><stop offset="1" stop-color="#ff6a3c"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".4" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient>
+<radialGradient id="star" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9c8" stop-opacity=".75"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+<mask id="crescent"><rect width="1024" height="1024"/><circle cx="484" cy="534" r="264" fill="#fff"/><circle cx="602" cy="438" r="222" fill="#000"/></mask>
+<clipPath id="tile"><rect x="104" y="96" width="816" height="816" rx="186"/></clipPath>
+<filter id="drop" x="-20%" y="-20%" width="140%" height="145%"><feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#000" flood-opacity=".42"/></filter>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="26"/></filter>
+</defs>
+<rect x="104" y="96" width="816" height="816" rx="186" fill="#150f2c" filter="url(#drop)"/>
+<g clip-path="url(#tile)">
+<rect x="104" y="96" width="816" height="816" fill="url(#sky)"/>
+<rect x="104" y="96" width="816" height="816" fill="url(#halo)"/>
+<g fill="#fff"><circle cx="232" cy="236" r="6" opacity=".7"/><circle cx="800" cy="650" r="7" opacity=".6"/><circle cx="716" cy="196" r="5" opacity=".6"/><circle cx="846" cy="470" r="4.500" opacity=".5"/><circle cx="700" cy="824" r="5" opacity=".45"/><circle cx="196" cy="760" r="5" opacity=".45"/><circle cx="430" cy="178" r="4.500" opacity=".5"/></g>
+<circle cx="484" cy="534" r="264" fill="#fff" opacity=".055"/>
+<circle cx="484" cy="534" r="264" fill="#ff9a58" mask="url(#crescent)" filter="url(#soft)" opacity=".75"/>
+<g mask="url(#crescent)">
+<circle cx="484" cy="534" r="264" fill="url(#moon)"/>
+<g fill="#b8401e" opacity=".17"><circle cx="312" cy="520" r="30"/><circle cx="372" cy="652" r="42"/><circle cx="500" cy="736" r="26"/><circle cx="318" cy="612" r="14"/><circle cx="596" cy="722" r="17"/><circle cx="350" cy="420" r="16"/></g>
+</g>
+<circle cx="664" cy="376" r="120" fill="url(#star)"/>
+<path d="M664 266c10 72 38 100 110 110-72 10-100 38-110 110-10-72-38-100-110-110 72-10 100-38 110-110z" fill="#fff6e4"/>
+</g>
+<rect x="107" y="99" width="810" height="810" rx="183" fill="none" stroke="url(#edge)" stroke-width="6"/>
+</svg>

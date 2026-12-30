@@ -1,4 +1,6 @@
-# Lunelight
+<p align="center"><img src="docs/icon.png" width="160" alt="Lunelight icon: a glowing crescent moon and a star"></p>
+
+<h1 align="center">Lunelight</h1>
 
 A fast inference engine for one model on one chip: [LuneLight v1.1 31B](https://huggingface.co/zerofata/G4-LuneLight-v1.1-31B), a Gemma 4 finetune for roleplay, on an Apple M5 Max. It runs as a local server for [SillyTavern](https://github.com/SillyTavern/SillyTavern) and generates text 2.2 to 3.2 times as fast as llama.cpp.
 
