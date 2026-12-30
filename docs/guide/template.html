@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lunelight with SillyTavern</title>
+{{STYLE}}
+<style>
+  h1 { font-size: 34pt; } h1 + .lead { margin-top: 4mm; max-width: 150mm; }
+  .shot { display: block; width: 100%; border: 1px solid var(--line); border-radius: 2.5mm; }
+  .steps { list-style: none; padding: 0; counter-reset: s; } .steps > li { counter-increment: s; position: relative; padding-left: 10mm; margin: 0 0 4.6mm; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: -.6mm; width: 6.4mm; height: 6.4mm; border-radius: 50%; background: #9085e9; color: #15141a; font-weight: 700; font-size: 9.5pt; line-height: 6.4mm; text-align: center; }
+  .steps b { font-weight: 650; }
+  .side { display: grid; grid-template-columns: 1fr 74mm; gap: 8mm; align-items: start; }
+  pre { white-space: pre-wrap; font-size: 8.4pt; line-height: 1.5; } code { white-space: pre-wrap; font-size: 8.8pt; }
+  .mark { color: #15141a; background: var(--accent); font-weight: 650; border-radius: .8mm; padding: 0 1mm; }
+  .nl { color: #6b6679; margin-left: .6mm; }
+  td b { font-weight: 650; } .cmp td:first-child { color: var(--soft); width: 44mm; } .cmp th:not(:first-child) { color: var(--accent); font-size: 10.5pt; font-weight: 650; width: 62mm; }
+  .quote { font-size: 11pt; line-height: 1.55; background: var(--card); border-left: 1mm solid #9085e9; padding: 4mm 5.5mm; border-radius: 0 2.5mm 2.5mm 0; }
+</style>
+
+<section class="page">
+  <h1>Lunelight with SillyTavern</h1>
+  <p class="lead">Two files set up everything: one for replies with thinking, one without. Import both once, then switch between them with a menu.</p>
+  <div class="side" style="margin-top:8mm">
+    <ol class="steps">
+      <li><b>Start Lunelight.</b> In Terminal:<br><code>~/Code/lunelight/start.sh</code></li>
+      <li><b>Connect.</b> Open the plug icon at the top of SillyTavern. Choose <b>Text Completion</b> and API Type <b>llama.cpp</b>, enter <code>http://127.0.0.1:8080</code> as API URL and click <b>Connect</b>. A green dot and the model's name appear.</li>
+      <li><b>Import the first file.</b> Open the <b>A</b> icon, click <b>Master Import</b> and choose <code>Lunelight-NoThink.json</code> from <code>~/Code/lunelight/sillytavern</code>. Leave all five boxes checked.</li>
+      <li><b>Turn on three switches.</b> The files can't do this for you:<br>
+        • <b>A</b> icon: the power button next to <b>Instruct Template</b>. It must be green.<br>
+        • <b>A</b> icon, under Reasoning: <b>Auto-Parse</b><br>
+        • Sliders icon: <b>Streaming</b></li>
+      <li><b>Save it as a profile.</b> Plug icon, under Connection Profile: click the page with a plus and name it <b>NoThink</b>.</li>
+      <li><b>Do the same for thinking.</b> Import <code>Lunelight-Think.json</code> and save a second profile named <b>Think</b>. The switches stay on.</li>
+    </ol>
+    <div>
+      <img class="shot" src="api.png" alt="API settings with a green dot"><p class="note" style="margin-top:1.5mm">Step 2: connected</p>
+      <img class="shot" src="import.png" alt="Import dialog" style="margin-top:5mm"><p class="note" style="margin-top:1.5mm">Steps 3 and 6: import everything</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:3mm">
+    <h3>From now on</h3>
+    <p class="soft">Pick <b>Think</b> or <b>NoThink</b> under Connection Profile. That changes the templates, the samplers and the reply length together. You can switch in the middle of a chat. The next reply then has to read the whole chat again, once.</p>
+  </div>
+  <p class="note" style="margin-top:5mm">In a German SillyTavern, most of these names stay English. The others are: Text Completion = Textvervollständigung, Connect = Verbinden, Context Template = Kontextvorlage, System Prompt = System-Prompt, Streaming = Streamen, Temperature = Temperatur.</p>
+  <footer><span>Written for SillyTavern 1.20.2, 30 December 2026</span><span>1 / 4</span></footer>
+</section>
+
+<section class="page">
+  <h2>Think or NoThink?</h2>
+  <p>With thinking, the model plans its reply first: who is where, what the character wants, what should happen next. SillyTavern folds this plan away above the reply. The model's author prefers thinking.</p>
+  <table class="cmp" style="margin-top:5mm">
+    <tr><th></th><th>Think</th><th>NoThink</th></tr>
+    <tr><td>Good for</td><td>Complex scenes, several people, plot turns</td><td>Quick back and forth</td></tr>
+    <tr><td>Wait before the reply</td><td>About 7 to 12 seconds of thinking</td><td>None</td></tr>
+    <tr><td>Replies with mistakes in logic or place</td><td>16.7%</td><td>18.3%</td></tr>
+    <tr><td>Average reply</td><td>324 tokens, plus 499 of thinking</td><td>293 tokens</td></tr>
+  </table>
+  <p class="note" style="margin-top:2.5mm">Mistakes and lengths were measured by the model's author. The difference in mistakes is within the margin of error.</p>
+  <h2 class="gap-l">Settings for replies</h2>
+  <div class="side" style="grid-template-columns:1fr 56mm">
+    <div>
+      <table class="cmp">
+        <tr><th></th><th style="width:auto">Think</th><th style="width:auto">NoThink</th></tr>
+        <tr><td>Response (tokens)</td><td><b>{{RESPONSE_THINK}}</b></td><td><b>{{RESPONSE_PLAIN}}</b></td></tr>
+        <tr><td>Context (tokens)</td><td colspan="2"><b>{{CONTEXT}}</b>, with Unlocked on</td></tr>
+        <tr><td>Temperature</td><td colspan="2"><b>{{TEMP}}</b>. The author suggests 0.8 to 1.0</td></tr>
+        <tr><td>Min P</td><td colspan="2"><b>{{MIN_P}}</b>, as the author suggests</td></tr>
+        <tr><td>Top K, Top P, Typical P</td><td colspan="2">off: 0, 1, 1</td></tr>
+        <tr><td>Penalties</td><td colspan="2">off: repetition 1, frequency 0, presence 0</td></tr>
+        <tr><td>DRY, XTC, Mirostat, Adaptive-P</td><td colspan="2">off. Lunelight doesn't support them</td></tr>
+      </table>
+      <p style="margin-top:4mm"><b>Response is a limit, not a target.</b> Thinking counts towards it, so it is higher there. If it's too low, the reply breaks off or never starts.</p>
+      <p><b>Temperature is the one to play with.</b> Higher is more surprising, lower more predictable. Click the save icon next to the preset's name afterwards, or a profile change brings back the old value.</p>
+    </div>
+    <div><img class="shot" src="sampler.png" alt="Sampler settings"><p class="note" style="margin-top:1.5mm">Sliders icon, Think profile</p></div>
+  </div>
+  <div class="side" style="grid-template-columns:64mm 1fr;margin-top:5mm;align-items:center">
+    <img class="shot" src="chat.png" alt="A finished reply with the thinking folded away">
+    <div><h3>What it looks like</h3><p class="soft">A finished reply with thinking. Click “Thought for 9 seconds” to read the plan. Without thinking, that button is missing.</p></div>
+  </div>
+  <footer><span>Modes and samplers</span><span>2 / 4</span></footer>
+</section>
+
+<section class="page">
+  <h2>Templates</h2>
+  <p>The import fills these in. They are here so that you can check or restore them. They put the chat into the exact form the model expects. The two modes differ in only two places, shown highlighted, and in one checkbox.</p>
+  <h3 class="gap">Context Template: Story String</h3>
+  <pre>{{STORY}}</pre>
+  <p class="note">The line <b class="mark">&lt;|think|&gt;</b> turns thinking on. <b>NoThink:</b> the same text without that line. End with one line break after the last <code>&lt;turn|&gt;</code>. Example Separator and Chat Start stay empty.</p>
+  <h3 class="gap">Instruct Template</h3>
+  <table>
+    <tr><th style="width:60mm">Sequences</th><th>Prefix</th><th>Suffix</th></tr>
+    {{FIELDS}}
+    <tr><td>Last Assistant Prefix, <b>Think</b></td><td colspan="2">{{LAST_THINK}}</td></tr>
+    <tr><td>Last Assistant Prefix, <b class="mark">NoThink</b></td><td colspan="2">{{LAST_PLAIN}}</td></tr>
+  </table>
+  <p class="note" style="margin-top:2mm"><i class="nl" style="margin:0">↵</i> is a line break. The last row hands the model an empty, finished thought, so it starts with the reply at once. You find this field under Misc. Sequences. All other sequences stay empty.</p>
+  <div class="two gap">
+    <div><h3>Checkboxes</h3><p class="soft">On: Replace Macro in Sequences, Sequences as Stop Strings, Skip Example Dialogues Formatting. Include Names: Never.</p><p class="soft">Names as Stop Strings: on for NoThink, off for Think, where a name in the plan could end the reply early.</p></div>
+    <div><h3>Reasoning: “Gemma 4”</h3><p class="soft">Prefix <code>{{R_PREFIX}}</code><br>Suffix <code>{{R_SUFFIX}}</code></p><p class="soft">Auto-Parse on, Add to Prompts off: the model shouldn't see its old plans again.</p></div>
+  </div>
+  <footer><span>Context, instruct and reasoning templates</span><span>3 / 4</span></footer>
+</section>
+
+<section class="page">
+  <h2>System prompt</h2>
+  <p>The same for both modes. It names the format the author recommends for this model.</p>
+  <p class="quote" style="margin:4mm 0">{{SYSTEM}}</p>
+  <div class="two">
+    <div><h3>Change it to your taste</h3><p class="soft">The last sentence sets the length: “Write one short paragraph” works too. You can add a style, such as “Write in German” or “Keep the tone dark and slow”. Keep it short and clear.</p></div>
+    <div><h3>When it seems to be ignored</h3><p class="soft">The character's first message shapes the style more than any instruction. If it has actions in *asterisks*, replies will too. A character card can also bring its own system prompt, which replaces this one.</p></div>
+  </div>
+  <h2 class="gap-l">Keep it fast</h2>
+  <p>A reply starts at once as long as only the end of the chat changes. If something near the start changes, everything after it is read again: about two minutes in a full 64K chat.</p>
+  <table style="margin-top:4mm">
+    <tr><td style="width:46mm">Lorebooks</td><td class="soft">Entries that come and go should not sit at the top. Set their position to <b>@D</b> with a small depth, or make them constant.</td></tr>
+    <tr><td>Summarize, Vector Storage</td><td class="soft">Leave them off. They rewrite the start of the prompt while you chat.</td></tr>
+    <tr><td>Chats longer than 64K</td><td class="soft">Copy Lunelight's <code>extension</code> folder to <code>SillyTavern/data/default-user/extensions/lunelight</code> and reload the page. When a chat is nearly full, it writes a summary and drops many old messages at once.</td></tr>
+    <tr><td>Check it</td><td class="soft">Open <code>http://127.0.0.1:8080</code> in a browser. In a longer chat, “Prompt reused” should be above 90% after each reply.</td></tr>
+  </table>
+  <h2 class="gap-l">If something is wrong</h2>
+  <table>
+    <tr><th style="width:62mm">You see</th><th>Do this</th></tr>
+    <tr><td><code>&lt;|channel&gt;thought</code> in a reply</td><td class="soft">Turn on Auto-Parse and choose the reasoning template “Gemma 4”</td></tr>
+    <tr><td>No thinking with the Think profile</td><td class="soft">Check that Context Template says “Lunelight Think”</td></tr>
+    <tr><td>Thinking, but no reply</td><td class="soft">Raise Response (tokens)</td></tr>
+    <tr><td>Strange or rambling text</td><td class="soft">Check that the power button at Instruct Template is green</td></tr>
+    <tr><td>Red dot, no connection</td><td class="soft">Start Lunelight, wait until it shows its address, click Connect</td></tr>
+  </table>
+  <p class="note" style="margin-top:auto">Tested in SillyTavern 1.20.2 in one-on-one chats with both files. Group chats are untested.</p>
+  <footer style="margin-top:0"><span>System prompt, speed and help</span><span>4 / 4</span></footer>
+</section>
+</html>

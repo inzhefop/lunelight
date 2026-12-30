@@ -112,7 +112,7 @@ Each one ends at a gate that must pass before the next starts.
 
 **M7. SillyTavern extension and full web UI.** The extension keeps the prompt start fixed until the chat nears the limit, then drops a large block (proposed: 16K tokens) and updates the summary in the same turn. The web UI gets settings, a cache browser, and acceptance and timing charts.
 *Gate:* in a simulated chat that runs well past 64K, a full prefill happens only on trim turns, and the summary covers every dropped message.
-*Status, 2026-12-30:* the extension works in SillyTavern 1.20.2, at 8K and at 64K with 645 messages: the character still knew facts from dropped messages. At 64K the summary prompt reused 64,069 of 64,431 tokens and started after 1.2 s; reading the shortened chat (48.8K tokens) then took 150 s, once, and the next replies started within a second. Not yet run in group chats. The web page shows statistics and changes the settings; tested in Chrome. It has no cache browser and no charts.
+*Status, 2026-12-30:* the extension works in SillyTavern 1.20.2, at 8K and at 64K with 645 messages: the character still knew facts from dropped messages. At 64K the summary prompt reused 64,069 of 64,431 tokens and started after 1.2 s; reading the shortened chat (48.8K tokens) then took 150 s, once, and the next replies started within a second. Not yet run in group chats. The web page shows statistics and changes the settings, including the cache folder and its size; tested in Chrome. It has no cache browser and no charts.
 
 **M8. Experiments.** Keep only what wins on the roleplay benchmark.
 

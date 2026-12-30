@@ -37,7 +37,7 @@ uv run --no-project --python 3.13 --with torch --with transformers --with safete
 The engine's own tools:
 
 ```sh
-./build/release/lunelight [lunelight.json]           # the server, with statistics and settings at http://127.0.0.1:8080
+./start.sh [lunelight.json]                          # the server, with statistics and settings at http://127.0.0.1:8080; builds it if needed, never starts a second one
 lab/g lune-check models/lunelight/X.bin kl 0         # quality: KL against unquantized logits in build/eval (made by lune-teacher)
 lab/g lune-check models/lunelight/X.bin layers 1     # each layer against the HF outputs; also: trace, logits, draft, repeat, tree (all with ROWS, usually 16), greedy 600
 lab/try.sh X 2k 256 "--cells 8192" "--cells 8192 --think"   # speed with sets of options; sizes 2k, 16k, 60k
@@ -111,8 +111,9 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 
 - `src/engine/engine.mm` with `kernels/engine.metal`: the target and the drafter as `Block`s that share kernels and buffers. `Engine::round` encodes a whole round in one command buffer: draft steps, then one target pass over the draft tree.
 - `src/engine/generator.mm`: text, KV reuse and acceptance. `src/sample/`: the sampler chain and the exact acceptance rule (`accept_draft`).
-- `src/engine/kv_store.mm`: the SSD prompt cache. `src/server/`: HTTP, llama.cpp's API, statistics and settings. `web/index.html` is served from the source folder.
+- `src/engine/kv_store.mm`: the SSD prompt cache. The user can choose any folder for it, so it only touches files with its own names. `src/server/`: HTTP, llama.cpp's API, statistics and settings. `web/index.html` is served from the source folder; the user wants it as plain HTML without CSS.
 - `extension/` is the SillyTavern extension. It is plain JavaScript and only talks to SillyTavern's own functions.
+- `sillytavern/` has the settings to import into SillyTavern, with and without thinking. They follow the model author's templates. `docs/guide/build.py` builds `docs/lunelight-sillytavern.pdf` from them, `docs/summary/build.py` the project summary.
 - `src/model/quant.h` defines the weight format, `src/model/calibrate.cpp` the calibrated rounding, `src/model/source.cpp` the renaming and reordering of the published weights.
 
 **The draft tree is chosen on the GPU.** Each drafter step samples up to 4 siblings without replacement per node, `draft_grow` keeps the 16 most promising nodes, and the target checks all of them in one pass. The estimate that ranks nodes may depend only on the drafter's distribution, never on which token was sampled. Otherwise acceptance is no longer exact.

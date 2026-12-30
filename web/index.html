@@ -2,84 +2,62 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Lunelight</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23a99bff' d='M10.5 1.5a6.8 6.8 0 1 0 4 9.6A6 6 0 0 1 10.5 1.5z'/%3E%3C/svg%3E">
-<style>
-  :root { color-scheme: light dark; --bg: #f6f5f2; --card: #fff; --ink: #24222b; --soft: #716d7c; --line: #e3e0da; --accent: #5b4bb7; --warn: #a3560b; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #15141a; --card: #1e1c25; --ink: #ebe8f2; --soft: #9b96a8; --line: #302d3a; --accent: #a99bff; --warn: #f0a35a; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, system-ui, sans-serif; }
-  main { max-width: 60rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
-  header { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1.25rem; }
-  h1 { font-size: 1.4rem; margin: 0; }
-  h2 { font-size: 1rem; margin: 2rem 0 .6rem; }
-  #state { color: var(--soft); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; }
-  .card span { color: var(--soft); font-size: .85rem; display: block; }
-  .card b { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 1rem; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .table { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: .5rem .9rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  tr:last-child td { border-bottom: 0; }
-  th { color: var(--soft); font-weight: 500; font-size: .85rem; }
-  th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
-  .warn { color: var(--warn); }
-  p { color: var(--soft); }
-  form { display: grid; gap: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; max-width: 34rem; }
-  label { display: grid; grid-template-columns: 1fr 9rem; align-items: center; gap: .2rem 1rem; }
-  label small { grid-column: 1 / -1; color: var(--soft); }
-  input, select, button { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .6rem; width: 100%; }
-  button { background: var(--accent); color: var(--card); border: 0; width: auto; justify-self: start; padding: .45rem 1rem; cursor: pointer; }
-  button:disabled { opacity: .5; }
-</style>
-<main>
-  <header><h1>Lunelight</h1><span id="state">connecting</span></header>
-  <section class="cards">
-    <div class="card"><span>Reply speed</span><b id="speed">-</b> tok/s</div>
-    <div class="card"><span>Tokens per round</span><b id="round">-</b></div>
-    <div class="card"><span>Context used</span><b id="context">-</b></div>
-    <div class="card"><span>Prompt reused</span><b id="reused">-</b></div>
-    <div class="card"><span>GPU memory</span><b id="memory">-</b> GB</div>
-  </section>
-  <div class="bar" title="Prompt progress"><i id="progress"></i></div>
-  <h2>Replies</h2>
-  <div class="table"><table>
-    <thead><tr><th>Time</th><th>Prompt</th><th>Reused</th><th>Prompt read</th><th>Reply</th><th>Speed</th><th>Per round</th><th>End</th></tr></thead>
-    <tbody id="history"></tbody>
-  </table></div>
-  <p>A low reuse means the start of the prompt changed since the last reply, so it had to be read again.</p>
-  <h2>Settings</h2>
-  <form id="settings">
-    <label>Context, tokens <input name="context" type="number" min="4096" max="131072" step="1024" required>
-      <small>Set the same number in SillyTavern. More context needs more memory.</small></label>
-    <label>Prompt cache on SSD, GB <input name="cache_gb" type="number" min="1" max="2000" required>
-      <small>Chats are kept here, so that returning to one does not read it again.</small></label>
-    <label>Who can connect <select name="host"><option value="127.0.0.1">This Mac</option><option value="0.0.0.0">Local network</option></select>
-      <small>There is no password. Choose the local network only at home.</small></label>
-    <label>Port <input name="port" type="number" min="1024" max="65535" required></label>
-    <button>Save and restart</button>
-    <span id="saved" role="status"></span>
-  </form>
-</main>
+<h1>Lunelight</h1>
+<p>Status: <b id="state">connecting</b> <progress id="progress" max="1" value="0" hidden></progress></p>
+
+<h2>Last reply</h2>
+<table>
+  <tr><td>Speed<td id="speed">-
+  <tr><td>Tokens per round<td id="round">-
+  <tr><td>Context used<td id="context">-
+  <tr><td>Prompt reused<td id="reused">-
+  <tr><td>GPU memory<td id="memory">-
+  <tr><td>Cache on SSD<td id="cache">-
+</table>
+
+<h2>Settings</h2>
+<form id="settings">
+  <p><label>Cache folder: <input name="cache_folder" size="60" spellcheck="false" placeholder="no cache"></label>
+    <br><small>The full path. Chats are kept here, so that returning to one does not read it again. Leave it empty for no cache.
+    A new folder starts empty: the old one keeps its files, and you can delete it.</small></p>
+  <p><label>Maximum cache size, GB: <input name="cache_gb" type="number" min="1" max="2000" step="any" required></label>
+    <br><small>When it is full, the chats that were not used for the longest time are deleted from the cache. SillyTavern keeps its own copy of every chat.</small></p>
+  <p><label>Context, tokens: <input name="context" type="number" min="4096" max="131072" step="1024" required></label>
+    <br><small>Set the same number in SillyTavern. More context needs more memory.</small></p>
+  <p><label>Who can connect: <select name="host"><option value="127.0.0.1">This Mac</option><option value="0.0.0.0">Local network</option></select></label>
+    <br><small>There is no password. Choose the local network only at home.</small></p>
+  <p><label>Port: <input name="port" type="number" min="1024" max="65535" required></label></p>
+  <p><button>Save and restart</button> <span id="saved" role="status"></span></p>
+</form>
+
+<h2>Replies</h2>
+<p>A low reuse means the start of the prompt changed since the last reply, so it had to be read again.</p>
+<table border="1" cellpadding="4">
+  <thead><tr><th>Time<th>Prompt<th>Reused<th>Prompt read<th>Reply<th>Tokens/s<th>Per round<th>End</thead>
+  <tbody id="history"></tbody>
+</table>
+
 <script>
   const $ = id => document.getElementById(id), n = x => (x ?? 0).toLocaleString("en"), ends = { eos: "finished", limit: "length limit", word: "stop text", stopped: "cancelled" };
-  const cell = (row, text, cls) => { const td = row.insertCell(); td.textContent = text; if (cls) td.className = cls; };
+  const percent = x => Math.round(100 * x) + "%";
   let newest = null, restart = "";  // "" | "asked" | "down"
   async function update() {
     try {
-      const s = await (await fetch("/api/stats")).json(), now = s.now, last = now ?? s.history[0];
-      if (restart === "down") { restart = ""; $("saved").textContent = "Saved. The new settings are in use."; }
-      $("state").textContent = !now ? "ready" : now.phase === "prompt" ? `reading the prompt, ${n(now.done)} of ${n(now.prompt_tokens - now.reused)} tokens` : `writing, ${n(now.tokens)} tokens`;
-      $("progress").style.width = now ? (now.phase === "prompt" ? 100 * now.done / Math.max(1, now.prompt_tokens - now.reused) : 100) + "%" : "0";
-      $("memory").textContent = s.engine.memory_gb.toFixed(1);
+      const s = await (await fetch("/api/stats")).json(), now = s.now, last = now ?? s.history[0], e = s.engine;
+      if (restart === "down") { restart = ""; $("saved").textContent = "Saved. The new settings are in use."; read_settings(); }
+      const reading = now?.phase === "prompt", unread = reading ? now.prompt_tokens - now.reused : 0;
+      $("state").textContent = !now ? "ready" : reading ? `reading the prompt, ${n(now.done)} of ${n(unread)} tokens` : `writing, ${n(now.tokens)} tokens`;
+      $("progress").hidden = !reading;
+      $("progress").value = reading ? now.done / Math.max(1, unread) : 0;
+      $("memory").textContent = e.memory_gb.toFixed(1) + " GB";
+      $("cache").textContent = e.cache_state === "on" ? `${e.cache_gb.toFixed(1)} of ${n(e.cache_max_gb)} GB, chats: ${n(e.cached_chats)}` : e.cache_state === "off" ? "off" : "off, because the cache folder cannot be used";
       if (last) {
-        $("speed").textContent = last.tokens_per_second?.toFixed(1) ?? "-";
+        $("speed").textContent = last.tokens_per_second ? last.tokens_per_second.toFixed(1) + " tokens/s" : "-";
         $("round").textContent = last.per_round?.toFixed(2) ?? "-";
-        $("context").textContent = Math.round(100 * (last.prompt_tokens + last.tokens) / s.engine.context) + "%";
-        $("reused").textContent = Math.round(100 * last.reused / last.prompt_tokens) + "%";
+        $("context").textContent = percent((last.prompt_tokens + last.tokens) / e.context);
+        $("reused").textContent = percent(last.reused / last.prompt_tokens);
       }
       const key = JSON.stringify(s.history[0] ?? null);
       if (key !== newest) {
@@ -87,32 +65,32 @@
         $("history").replaceChildren();
         for (const h of s.history) {
           const row = $("history").insertRow();
-          cell(row, new Date(h.time * 1000).toLocaleTimeString());
-          cell(row, n(h.prompt_tokens));
-          cell(row, Math.round(100 * h.reused / h.prompt_tokens) + "%");
-          cell(row, h.prompt_ms ? (h.prompt_ms / 1000).toFixed(1) + " s" : "-");
-          cell(row, n(h.tokens));
-          cell(row, h.tokens_per_second ? h.tokens_per_second.toFixed(1) : "-");
-          cell(row, h.per_round ? h.per_round.toFixed(2) : "-");
-          cell(row, (ends[h.reason] ?? h.reason) + (h.ignored.length ? `, not supported: ${h.ignored.join(", ")}` : ""), h.ignored.length ? "warn" : "");
+          for (const text of [new Date(h.time * 1000).toLocaleTimeString(), n(h.prompt_tokens), percent(h.reused / h.prompt_tokens), h.prompt_ms ? (h.prompt_ms / 1000).toFixed(1) + " s" : "-",
+                              n(h.tokens), h.tokens_per_second?.toFixed(1) ?? "-", h.per_round?.toFixed(2) ?? "-",
+                              (ends[h.reason] ?? h.reason) + (h.ignored.length ? `, not supported: ${h.ignored.join(", ")}` : "")]) row.insertCell().textContent = text;
         }
       }
     } catch { $("state").textContent = restart ? "restarting" : "server not reachable"; if (restart) restart = "down"; }
     setTimeout(update, 500);
   }
-  update();
 
   const form = $("settings");
+  let folder = "";  // as the server has it
   async function read_settings() {
-    try { for (const [key, value] of Object.entries(await (await fetch("/api/settings")).json())) if (form.elements[key]) form.elements[key].value = value; } catch {}
+    try {
+      const s = await (await fetch("/api/settings")).json();
+      for (const [key, value] of Object.entries(s)) if (form.elements[key]) form.elements[key].value = value;
+      folder = s.cache_folder;
+    } catch {}
   }
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const f = form.elements, button = form.querySelector("button"), port = Number(f.port.value);
+    const changes = { context: Number(f.context.value), cache_gb: Number(f.cache_gb.value), host: f.host.value, port };
+    if (f.cache_folder.value !== folder) changes.cache_folder = f.cache_folder.value;
     button.disabled = true;
     try {
-      const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ context: Number(f.context.value), cache_gb: Number(f.cache_gb.value), host: f.host.value, port }) });
+      const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
       if (!r.ok) throw new Error((await r.json()).error.message);
       $("saved").textContent = "Saved. The model loads again, which takes a few seconds.";
       restart = "asked";
@@ -121,5 +99,6 @@
     button.disabled = false;
   });
   read_settings();
+  update();
 </script>
 </html>

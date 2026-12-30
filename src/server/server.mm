@@ -1,5 +1,6 @@
 #include "server/server.h"
 
+#include <fcntl.h>
 #include <mach-o/dyld.h>
 #include <unistd.h>
 
@@ -42,6 +43,20 @@ static std::string read_file(const std::string& path) {
     std::stringstream s;
     s << f.rdbuf();
     return s.str();
+}
+
+// Creates the folder if needed.
+static bool can_write_in(const std::string& folder) {
+    std::error_code error;
+    std::filesystem::create_directories(folder, error);
+    const std::string probe = folder + "/lunelight-probe-" + std::to_string(getpid());
+    const int fd = open(probe.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) return false;
+    const bool good = write(fd, "x", 1) == 1;
+    close(fd);
+    unlink(probe.c_str());
+    std::filesystem::directory_iterator readable(folder, error);
+    return good && !error;
 }
 
 static std::atomic<bool> server_stopping = false;
@@ -104,6 +119,10 @@ private:
     }
     static std::unique_ptr<KvStore> open_store(Engine& engine, const ServerSettings& s) {
         if (s.cache_folder.empty()) return nullptr;
+        if (!can_write_in(s.cache_folder)) {  // for example a drive that is not connected
+            std::fprintf(stderr, "cannot use the cache folder %s, running without a cache\n", s.cache_folder.c_str());
+            return nullptr;
+        }
         const auto time = std::filesystem::last_write_time(s.weights).time_since_epoch();
         return std::make_unique<KvStore>(engine, s.cache_folder, s.weights + std::to_string(std::filesystem::file_size(s.weights)) + "/" + std::to_string(std::chrono::duration_cast<std::chrono::seconds>(time).count()), size_t(s.cache_gb * 1e9));
     }
@@ -139,10 +158,12 @@ void Server::handle(const http::Request& r, http::Connection& c) {
         if (r.path == "/props") return send(properties());
         if (r.path == "/slots") return send(json::array({{{"id", 0}, {"n_ctx", settings_.context}, {"is_processing", !statistics_.read()["now"].is_null()}}}));
         if (r.path == "/api/settings")
-            return send({{"context", settings_.context}, {"port", settings_.port}, {"host", settings_.host}, {"cache_gb", settings_.cache_gb}});
+            return send({{"context", settings_.context}, {"port", settings_.port}, {"host", settings_.host}, {"cache_gb", settings_.cache_gb},
+                         {"cache_folder", settings_.cache_folder.empty() ? "" : std::filesystem::absolute(settings_.cache_folder).string()}});
         if (r.path == "/api/stats") {
             json j = statistics_.read();
-            j["engine"] = {{"context", settings_.context}, {"memory_gb", gigabytes()}, {"weights", settings_.weights}, {"cache_gb", store_ ? double(store_->bytes()) / 1e9 : 0}, {"cached_chats", store_ ? store_->snapshots() : 0}};
+            j["engine"] = {{"context", settings_.context}, {"memory_gb", gigabytes()}, {"weights", settings_.weights}, {"cache_gb", store_ ? double(store_->bytes()) / 1e9 : 0}, {"cached_chats", store_ ? store_->snapshots() : 0},
+                           {"cache_max_gb", settings_.cache_gb}, {"cache_state", store_ ? "on" : settings_.cache_folder.empty() ? "off" : "failed"}};
             return send(j);
         }
     }
@@ -179,6 +200,8 @@ void Server::change_settings(const json& body, http::Connection& c) {
     } catch (const std::invalid_argument& e) {
         return fail(c, 400, e.what());
     }
+    if (const std::string folder = body.contains("cache_folder") ? stored["cache_folder"].get<std::string>() : ""; !folder.empty() && !can_write_in(folder))
+        return fail(c, 400, "Lunelight cannot write to the cache folder " + folder);
     const std::string partial = settings_.file + ".partial";
     {
         std::ofstream f(partial);

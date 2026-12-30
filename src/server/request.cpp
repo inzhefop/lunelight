@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <random>
 #include <stdexcept>
 #include <utility>
@@ -98,6 +99,15 @@ nlohmann::json merge_settings(nlohmann::json stored, const nlohmann::json& chang
     if (const auto x = changes.find("cache_gb"); x != changes.end()) {
         need(x->is_number() && *x >= 1 && *x <= 2000, "The SSD cache must be between 1 and 2000 GB.");
         stored["cache_gb"] = *x;
+    }
+    if (const auto x = changes.find("cache_folder"); x != changes.end()) {
+        need(x->is_string(), "The cache folder must be text.");
+        std::string folder = x->get<std::string>();
+        folder.erase(0, folder.find_first_not_of(" \t\r\n"));
+        folder.erase(folder.find_last_not_of(" \t\r\n") + 1);
+        if (const char* home = std::getenv("HOME"); home && (folder == "~" || folder.starts_with("~/"))) folder.replace(0, 1, home);
+        need(folder.empty() || folder[0] == '/', "The cache folder must be a full path that starts with / or ~/.");
+        stored["cache_folder"] = folder;
     }
     if (const auto x = changes.find("host"); x != changes.end()) {
         need(*x == "127.0.0.1" || *x == "0.0.0.0", "The address must be 127.0.0.1 or 0.0.0.0.");

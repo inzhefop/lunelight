@@ -37,6 +37,14 @@ static uint64_t hash(uint64_t h, const void* data, size_t bytes) {  // FNV-1a ov
     return h;
 }
 
+// Whether this class named the file: 16 hex digits and an ending. The user can choose any folder, so nothing else in it may be touched.
+static bool is_own(const fs::path& path) {
+    const std::string name = path.filename().string();
+    if (name.size() < 16 || name.find_first_not_of("0123456789abcdef") != 16) return false;
+    const std::string end = name.substr(16);
+    return end == ".block" || end == ".chat" || end == ".block.part" || end == ".chat.part";
+}
+
 KvStore::KvStore(Engine& engine, std::string folder, std::string identity, size_t max_bytes)
     : engine_(engine), folder_(std::move(folder)), max_bytes_(max_bytes) {
     identity.resize((identity.size() + 3) / 4 * 4);
@@ -198,6 +206,7 @@ bool KvStore::load(const Match& match, int valid, int& sliding_from) {
 void KvStore::scan() {
     for (const auto& f : fs::directory_iterator(folder_)) {
         const std::string path = f.path().string();
+        if (!is_own(f.path())) continue;
         if (path.ends_with(".part")) { fs::remove(f.path()); continue; }
         if (path.ends_with(".block")) bytes_ += f.file_size();
         if (!path.ends_with(".chat")) continue;
@@ -232,7 +241,7 @@ void KvStore::evict() {
         for (const Entry& e : entries_)
             for (const uint64_t name : block_names(e.tokens)) used.insert(block_path(name));
         for (const auto& f : fs::directory_iterator(folder_))
-            if (f.path().extension() == ".block" && !used.contains(f.path().string())) bytes_ -= std::min(bytes_.load(), size_t(f.file_size())), fs::remove(f.path());
+            if (is_own(f.path()) && f.path().extension() == ".block" && !used.contains(f.path().string())) bytes_ -= std::min(bytes_.load(), size_t(f.file_size())), fs::remove(f.path());
         count_ = entries_.size();
         if (bytes_ <= max_bytes_ || entries_.empty()) return;
         drop(size_t(std::min_element(entries_.begin(), entries_.end(), [](const Entry& a, const Entry& b) { return a.used < b.used; }) - entries_.begin()));
