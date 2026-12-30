@@ -2,7 +2,7 @@
 //   SIZES: comma list of prompt name endings, e.g. 2k or 2k,16k,60k
 //   --steps N  drafter steps per round, 0 for plain decoding
 //   --tokens N  --seeds N  --think  --text  --natural (stop at the end of the reply; default: end tokens are banned, like in the llama.cpp baseline)
-//   --cells N  --draft-temp T  --worth W  --draft-min-p P  --temp T  --all-words  --dump FILE (see Generator::log)
+//   --cells N  --draft-temp T  --worth W  --draft-min-p P  --temp T  --all-words  --dump FILE (see Generator::log)  --profile (GPU time per part of one more round)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -30,6 +30,7 @@ int main(int argc, char** argv) {
     SamplerSettings sampling;
     bool natural = false;
     const char* dump = nullptr;
+    bool profile = false;
     float draft_temp = 1.3f, draft_min_p = 0.002f, worth = 0.2f;
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];
@@ -45,6 +46,7 @@ int main(int argc, char** argv) {
         else if (a == "--worth") worth = float(std::atof(value()));
         else if (a == "--all-words") all_words = true;
         else if (a == "--dump") dump = value();
+        else if (a == "--profile") profile = true;
         else if (a == "--temp") sampling.temperature = float(std::atof(value()));
         else if (a == "--steps") steps = std::atoi(value());
         else return std::fprintf(stderr, "unknown option %s\n", a.c_str()), 2;
@@ -77,6 +79,11 @@ int main(int argc, char** argv) {
                 std::printf("%-12s %5zu tokens  prefill %5.0f tok/s  decode %5.1f tok/s  %.2f tokens/round  round %.1f ms (GPU %.1f)\n", name.c_str(), tokens.size(),
                             s.prefilled / s.prefill_ms * 1e3, s.tokens / s.wall_ms * 1e3, double(s.tokens) / s.rounds, s.wall_ms / s.rounds, s.gpu_ms / s.rounds);
                 std::fflush(stdout);
+                if (profile) {
+                    double total = 0;
+                    for (const auto& [part, ms] : engine.profile_round(steps, int(g.text().size()) - 1)) std::printf("  %s %.2f", part.c_str(), ms), total += ms;
+                    std::printf("\n  sum %.1f ms, %d drafter steps\n", total, engine.steps_used());
+                }
                 all_tokens += s.tokens, all_rounds += s.rounds, all_ms += s.wall_ms;
                 for (size_t i = 0; i < lengths.size(); ++i) lengths[i] += s.lengths[i];
                 nodes += s.nodes, used += s.steps, expected += s.expected;

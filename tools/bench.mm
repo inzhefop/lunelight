@@ -1,8 +1,10 @@
 // Speed of the fast engine. Usage: lune-bench WEIGHTS.bin [CONTEXT_CELLS]
-//   Timings do not depend on the token values, so the KV is left empty and the pass simply starts at a given position.
+//   Timings do not depend on the token values, so the KV holds random numbers and the pass simply starts at a given position.
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <random>
 #include <vector>
 
 #include "engine/engine.h"
@@ -15,6 +17,15 @@ int main(int argc, char** argv) {
     const MetalContext ctx;
     Engine engine(ctx, argv[1], cells);
     std::printf("%.1f GB reserved\n", double(engine.bytes_reserved()) / 1e9);
+    // Attention skips chunks without weight, and an empty KV has none. Random keys give nearly even attention, as in a real long chat.
+    std::minstd_rand random(1);
+    for (int layer = 0; layer < cfg::kLayers; ++layer)
+        for (int part = 0; part < Engine::kKvParts; ++part) {
+            const auto kv = engine.kv(layer, part);
+            const size_t bytes = size_t(kv.heads) * size_t(kv.cells) * kv.cell_bytes;
+            if (part < 2) for (size_t i = 0; i + 4 <= bytes; i += 4) { const uint32_t v = uint32_t(random()) * 2654435761u; std::memcpy(kv.data + i, &v, 4); }
+            else for (size_t i = 0; i < bytes / 4; ++i) reinterpret_cast<float*>(kv.data)[i] = part == 3 && i % 2 ? 128 * 128.0f : 0.005f;
+        }
     const bool quick = std::getenv("QUICK");
     for (const int base : {2000, 16000, 60000}) {
         if (quick && base == 16000) continue;

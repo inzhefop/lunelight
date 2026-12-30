@@ -356,11 +356,18 @@ kernel void write_kv(device const float* yk [[buffer(0)]], device const float* y
 // 3. values: out = sum over chunks of weight * (p * V).
 // A query is (head of its KV head) * row_stride + row. p: [kv head][chunk][query][64], stats and weights: [kv head][chunk][query].
 
-inline bool visible(int slot, int row, constant AttentionArgs& a, constant PassArgs& pass) {
-    if (a.drafter) return slot < pass.base && (a.window == 0 || slot >= pass.base - a.window);
-    const int offset = slot - pass.base;
-    if (pass.tree ? (offset >= 0 && !(offset < 32 && (pass.mask[row] >> offset & 1))) : offset > row) return false;
-    return a.window == 0 || slot >= pass.base || slot > pass.base + pass.depth[row] - a.window;
+// Which of the slots slot ... slot + 3 a row sees. mask, depth: the row's entries in PassArgs.
+inline bool4 visible(int slot, int row, uint mask, int depth, constant AttentionArgs& a, constant PassArgs& pass) {
+    const int4 slots = slot + int4(0, 1, 2, 3), offset = slots - pass.base;
+    if (a.drafter) return offset < 0 && (a.window == 0 || offset >= -a.window);
+    const bool4 written = pass.tree ? offset < 0 || (offset < 32 && (uint4(mask) >> uint4(offset & 31) & 1) != 0) : offset <= row;
+    return written && (a.window == 0 || offset >= 0 || offset > depth - a.window);
+}
+
+// Whether every row sees all 64 slots of a chunk, which is true for nearly all of them. Testing each slot takes as long as the product.
+inline bool chunk_visible(int slot0, constant AttentionArgs& a, constant PassArgs& pass) {
+    if (slot0 + LUNE_CHUNK > pass.base) return false;
+    return a.window == 0 || slot0 >= pass.base - a.window + (a.drafter ? 0 : LUNE_ROWS);
 }
 
 template <int M, bool Global>
@@ -368,9 +375,10 @@ kernel void attention_scores(device int8_t* q [[buffer(0)]], device int8_t* k [[
                              device uint8_t* p [[buffer(3)]], device float4* stats [[buffer(4)]], constant AttentionArgs& a [[buffer(5)]],
                              constant PassArgs& pass [[buffer(6)]], device const float4* qs [[buffer(7)]], device const float* ks [[buffer(8)]],
                              device const float2* vs [[buffer(9)]],
-                             uint3 tg [[threadgroup_position_in_grid]], uint lane [[thread_index_in_simdgroup]]) {  // query tile, chunk, kv head
+                             uint3 tg [[threadgroup_position_in_grid]], uint lane [[thread_index_in_simdgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint nsg [[simdgroups_per_threadgroup]]) {  // query tiles, chunk, kv head
     if (pass.rows == 0) return;
-    const int queries = a.heads_per_kv * a.row_stride, first = tg.x * M;
+    const int queries = a.heads_per_kv * a.row_stride, first = (tg.x * nsg + sg) * M;
     const int slot0 = (a.chunk_first + int(tg.y)) * LUNE_CHUNK;
     const ulong cell = ulong(tg.z) * a.cells + slot0 % a.cells;
     constexpr int D = Global ? 512 : 256, Stored = Global ? 128 : 256, Rest = 384;
@@ -426,20 +434,22 @@ kernel void attention_scores(device int8_t* q [[buffer(0)]], device int8_t* k [[
         }
     }
     const ulong unit = (ulong(tg.z) * a.chunks + tg.y) * queries + first;
+    const bool all_visible = chunk_visible(slot0, a, pass);
     #pragma clang loop unroll(full)
     for (int r = 0; r < R; ++r) {
         const int j0 = r % 2 + r / 2 * 4;
         const int query = at.row + vector_row<32>(j0), row = (first + query) % a.row_stride;
         if (first + query >= queries) continue;
         const bool used = row < pass.rows;
+        const uint mask = pass.mask[row];
+        const int depth = pass.depth[row];
         float peak = -INFINITY;
         #pragma clang loop unroll(full)
         for (int h = 0; h < 2; ++h)
             for (int c = 0; c < 2; ++c) {
                 thread float4& s = score[h][j0 + c * 2];
                 const int slot = slot0 + h * 32 + c * 16 + at.col;
-                bool4 see;
-                for (int i = 0; i < 4; ++i) see[i] = used && visible(slot + i, row, a, pass);
+                const bool4 see = used && (all_visible || visible(slot, row, mask, depth, a, pass));
                 s = select(float4(-INFINITY), s, see);
                 peak = max(peak, max(max(s.x, s.y), max(s.z, s.w)));
             }
@@ -468,8 +478,8 @@ kernel void attention_scores(device int8_t* q [[buffer(0)]], device int8_t* k [[
         if (at.col == 0) stats[unit + query] = float4(any ? peak : -1e9f, sum, step, plain);
     }
 }
-#define SCORES(M, G, NAME) template [[host_name(NAME "_" #M)]] kernel void attention_scores<M, G>(device int8_t*, device int8_t*, device uint8_t*, device uint8_t*, device float4*, constant AttentionArgs&, constant PassArgs&, device const float4*, device const float*, device const float2*, uint3, uint);
-SCORES(16, false, "scores_sliding") SCORES(32, false, "scores_sliding") SCORES(16, true, "scores_global") SCORES(32, true, "scores_global")
+#define SCORES(M, G, NAME) template [[host_name(NAME "_" #M)]] kernel void attention_scores<M, G>(device int8_t*, device int8_t*, device uint8_t*, device uint8_t*, device float4*, constant AttentionArgs&, constant PassArgs&, device const float4*, device const float*, device const float2*, uint3, uint, uint, uint);
+SCORES(16, false, "scores_sliding") SCORES(16, true, "scores_global") SCORES(32, true, "scores_global")
 
 // One simdgroup per query and KV head.
 kernel void attention_weights(device const float4* stats [[buffer(0)]], device float2* weights [[buffer(1)]], constant AttentionArgs& a [[buffer(2)]],
@@ -488,6 +498,33 @@ kernel void attention_weights(device const float4* stats [[buffer(0)]], device f
         const float4 s = stats[base + ulong(c) * queries];
         const float w = exp(s.x - top) / total;
         weights[base + ulong(c) * queries] = float2(w * s.y < 1e-6f ? 0 : w * s.z, s.w);
+    }
+}
+
+// Writes 64 dims of the attention output of M queries as int8, one scale per row.
+template <int M, int Q>
+inline void store_values(thread float4 (&total)[Q], device int8_t* x, device float* xs, constant AttentionArgs& a, constant PassArgs& pass,
+                         device const float* factors, uint3 tg, int first, Lane at) {
+    constexpr int N = 64, R = M / 8;
+    const int queries = a.heads_per_kv * a.row_stride;
+    #pragma clang loop unroll(full)
+    for (int r = 0; r < R; ++r) {
+        const int j0 = r % 2 + r / 2 * 8, query = first + at.row + r * 8;
+        float peak = 0;
+        #pragma clang loop unroll(full)
+        for (int c = 0; c < 4; ++c) {
+            total[j0 + c * 2] *= *(device const float4*)(factors + tg.z * a.dim + tg.y * N + c * 16 + at.col);
+            const float4 t = abs(total[j0 + c * 2]);
+            peak = max(peak, max(max(t.x, t.y), max(t.z, t.w))); }
+        peak = row_max(peak);
+        const int row = query % a.row_stride, head = tg.z * a.heads_per_kv + query / a.row_stride;
+        if (query >= queries || row >= pass.rows) continue;
+        const float inverse = peak > 0 ? 127 / peak : 0;
+        const int at_dim = head * a.dim + tg.y * N;
+        if (at.col == 0) xs[ulong(at_dim / 64) * LUNE_ROWS + row] = peak / 127;
+        #pragma clang loop unroll(full)
+        for (int c = 0; c < 4; ++c)
+            *(device char4*)(x + ulong(row) * (a.kv_heads * a.heads_per_kv * a.dim) + at_dim + c * 16 + at.col) = char4(rint(total[j0 + c * 2] * inverse));
     }
 }
 
@@ -531,28 +568,72 @@ kernel void attention_values(device uint8_t* p [[buffer(0)]], device const float
     }
     combine(total, shared, sg, nsg, lane);
     if (sg != 0) return;
-    #pragma clang loop unroll(full)
-    for (int r = 0; r < R; ++r) {
-        const int j0 = r % 2 + r / 2 * 8, query = first + at.row + r * 8;
-        float peak = 0;
-        #pragma clang loop unroll(full)
-        for (int c = 0; c < 4; ++c) {
-            total[j0 + c * 2] *= *(device const float4*)(factors + tg.z * a.dim + tg.y * N + c * 16 + at.col);
-            const float4 t = abs(total[j0 + c * 2]);
-            peak = max(peak, max(max(t.x, t.y), max(t.z, t.w))); }
-        peak = row_max(peak);
-        const int row = query % a.row_stride, head = tg.z * a.heads_per_kv + query / a.row_stride;
-        if (query >= queries || row >= pass.rows) continue;
-        const float inverse = peak > 0 ? 127 / peak : 0;
-        const int at_dim = head * a.dim + tg.y * N;
-        if (at.col == 0) xs[ulong(at_dim / 64) * LUNE_ROWS + row] = peak / 127;
-        #pragma clang loop unroll(full)
-        for (int c = 0; c < 4; ++c)
-            *(device char4*)(x + ulong(row) * (a.kv_heads * a.heads_per_kv * a.dim) + at_dim + c * 16 + at.col) = char4(rint(total[j0 + c * 2] * inverse));
-    }
+    store_values<M>(total, x, xs, a, pass, factors, tg, first, at);
 }
+// The same for long contexts, in two passes. The simdgroups of a threadgroup take different queries but the same values, which then
+// come from the core's cache. Each threadgroup sums a part of the chunks; values_sum adds the parts.
+// parts: [part][kv head][dims / 64][query tile][lane][Q].
+template <int M>
+kernel void attention_values_part(device uint8_t* p [[buffer(0)]], device const float2* weights [[buffer(1)]], device uint8_t* v [[buffer(2)]],
+                                  device float4* parts [[buffer(3)]], constant AttentionArgs& a [[buffer(5)]], constant PassArgs& pass [[buffer(6)]],
+                                  constant int& count [[buffer(8)]],
+                                  uint3 tg [[threadgroup_position_in_grid]], uint lane [[thread_index_in_simdgroup]],
+                                  uint sg [[simdgroup_index_in_threadgroup]], uint nsg [[simdgroups_per_threadgroup]]) {  // query tiles, part and dims / 64, kv head
+    if (pass.rows == 0) return;
+    constexpr int N = 64, Q = M * N / 128, R = M / 8;
+    const int queries = a.heads_per_kv * a.row_stride, tile = tg.x * nsg + sg, first = tile * M;
+    const int columns = a.dim / N, column = tg.y % columns, part = tg.y / columns;
+    const Lane at(lane);
+    using PT = tensor<device uint8_t, extents<int, LUNE_CHUNK, M>, tensor_inline>;
+    using VT = tensor<device uint8_t, extents<int, N, LUNE_CHUNK>, tensor_inline>;
+    constexpr auto desc = matmul2d_descriptor(M, N, LUNE_CHUNK, false, false, false, matmul2d_descriptor::mode::multiply);
+    matmul2d<desc, execution_simdgroup> op;
+    float4 total[Q] = {};
+    for (int c = a.chunks * part / count, end = a.chunks * (part + 1) / count; c < end; ++c) {
+        const ulong unit = (ulong(tg.z) * a.chunks + c) * queries + first;
+        float w[R], most = 0;
+        int shift[R];
+        #pragma clang loop unroll(full)
+        for (int r = 0; r < R; ++r) {
+            const int query = at.row + r * 8;
+            const bool used = first + query < queries && (first + query) % a.row_stride < pass.rows;
+            const float2 both = used ? weights[unit + query] : 0;
+            w[r] = both.x, shift[r] = 128 * int(both.y);
+            most = max(most, w[r]);
+        }
+        if (simd_max(most) == 0) continue;
+        const int cell = (a.chunk_first + c) * LUNE_CHUNK % a.cells;
+        PT Pt(p + unit * LUNE_CHUNK, extents<int, LUNE_CHUNK, M>(), array<int, 2>{1, LUNE_CHUNK});
+        VT Vt(v + (ulong(tg.z) * a.cells + cell) * a.dim + column * N, extents<int, N, LUNE_CHUNK>(), array<int, 2>{1, a.dim});
+        auto acc = op.template get_destination_cooperative_tensor<PT, VT, int>();
+        op.run(Pt, Vt, acc);
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < Q; ++j)
+            total[j] += float4(int4(acc[j * 4], acc[j * 4 + 1], acc[j * 4 + 2], acc[j * 4 + 3]) - shift[(j & 1) + j / 8 * 2]) * w[(j & 1) + j / 8 * 2];
+    }
+    device float4* out = parts + ((((ulong(part) * a.kv_heads + tg.z) * columns + column) * (queries / M) + tile) * 32 + lane) * Q;
+    #pragma clang loop unroll(full)
+    for (int j = 0; j < Q; ++j) out[j] = total[j];
+}
+template [[host_name("values_part_16")]] kernel void attention_values_part<16>(device uint8_t*, device const float2*, device uint8_t*, device float4*, constant AttentionArgs&, constant PassArgs&, constant int&, uint3, uint, uint, uint);
+
+// Adds the parts. Threadgroup position: query tile, dims / 64, kv head.
+kernel void values_sum(device const float4* parts [[buffer(0)]], device int8_t* x [[buffer(3)]], device float* xs [[buffer(4)]],
+                       constant AttentionArgs& a [[buffer(5)]], constant PassArgs& pass [[buffer(6)]], device const float* factors [[buffer(7)]],
+                       constant int& count [[buffer(8)]], uint3 tg [[threadgroup_position_in_grid]], uint lane [[thread_index_in_simdgroup]]) {
+    if (pass.rows == 0) return;
+    constexpr int M = 16, Q = M * 64 / 128;
+    const int tiles = a.heads_per_kv * a.row_stride / M, columns = a.dim / 64;
+    float4 total[Q] = {};
+    for (int part = 0; part < count; ++part) {
+        device const float4* from = parts + ((((ulong(part) * a.kv_heads + tg.z) * columns + tg.y) * tiles + tg.x) * 32 + lane) * Q;
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < Q; ++j) total[j] += from[j];
+    }
+    store_values<M>(total, x, xs, a, pass, factors, tg, tg.x * M, Lane(lane));
+}
+
 template [[host_name("values_16")]] kernel void attention_values<16>(device uint8_t*, device const float2*, device uint8_t*, device int8_t*, device float*, constant AttentionArgs&, constant PassArgs&, device const float*, threadgroup float4*, uint3, uint, uint, uint);
-template [[host_name("values_32")]] kernel void attention_values<32>(device uint8_t*, device const float2*, device uint8_t*, device int8_t*, device float*, constant AttentionArgs&, constant PassArgs&, device const float*, threadgroup float4*, uint3, uint, uint, uint);
 
 // --- Speculative rounds ---
 

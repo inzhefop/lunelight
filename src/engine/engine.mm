@@ -105,6 +105,7 @@ Engine::Engine(const MetalContext& ctx, const std::string& path, int context_cel
     stats_ = reserve(chunks * queries * 16, "attention.stats");
     attn_weights_ = reserve(chunks * queries * 8, "attention.weights");
     attn8_ = reserve(rows * heads, "attn8");
+    value_parts_ = reserve(rows * heads * 4 * kValueParts, "value parts");
     attns_ = reserve(rows * heads / 64 * 4 + 4096, "attns");
     residual_ = reserve(rows * hidden * 4, "residual");
     ffn8_ = reserve(rows * ffn, "ffn8");
@@ -244,8 +245,10 @@ void Engine::encode_attention(__strong Encoder& e, const Block& b, const cfg::At
     const int lowest = b.global ? 0 : std::max(0, b.drafter ? p.base - window : p.base - window + 1), first = lowest / LUNE_CHUNK;
     const int end = std::min(p.base + p.slack + (b.drafter ? 0 : p.rows), global_cells_);
     const int chunks = (end + LUNE_CHUNK - 1) / LUNE_CHUNK - first;
-    const int per_kv = cfg::kHeads / a.kv_heads, queries = per_kv * stride, m = std::min(32, queries);  // m: queries per matmul
-    if (queries % m) fatal("attention rows do not fill a tile");
+    const int per_kv = cfg::kHeads / a.kv_heads, queries = per_kv * stride;
+    // Queries per matmul (measured). Global scores: up to 4 simdgroups share a threadgroup, because they read the same keys.
+    const int m = b.global ? std::min(32, queries) : 16, group = b.global ? std::min(4, queries / m) : 1;
+    if (queries % m || queries % 16 || queries / m % group) fatal("attention rows do not fill a tile");
     const AttentionArgs args{a.kv_heads, per_kv, a.head_dim, a.rotary_dims, cells, window, stride, b.k_scale, first, chunks, b.drafter};
 
     [e setComputePipelineState:pso((b.global ? "scores_global_" : "scores_sliding_") + std::to_string(m))];
@@ -259,8 +262,8 @@ void Engine::encode_attention(__strong Encoder& e, const Block& b, const cfg::At
     bind(e, 7, qs_);
     bind(e, 8, b.kv[2]);
     bind(e, 9, b.kv[3]);
-    [e dispatchThreadgroups:size3(queries / m, chunks, a.kv_heads) threadsPerThreadgroup:kSimd];
-    barrier(e, "scores");
+    [e dispatchThreadgroups:size3(queries / m / group, chunks, a.kv_heads) threadsPerThreadgroup:size3(32 * group)];
+    barrier(e, b.global ? "global_scores" : "scores");
 
     [e setComputePipelineState:pso("attention_weights")];
     bind(e, 0, stats_);
@@ -270,18 +273,31 @@ void Engine::encode_attention(__strong Encoder& e, const Block& b, const cfg::At
     [e dispatchThreadgroups:size3(queries, a.kv_heads) threadsPerThreadgroup:kSimd];
     barrier(e, "weights");
 
-    [e setComputePipelineState:pso("values_" + std::to_string(m))];
+    const int tiles = queries / 16, columns = a.head_dim / 64;
+    const bool in_parts = b.global && chunks >= kPartsFrom;
+    [e setComputePipelineState:pso(in_parts ? "values_part_16" : "values_16")];
     bind(e, 0, scores_);
     bind(e, 1, attn_weights_);
     bind(e, 2, b.kv[1]);
-    bind(e, 3, attn8_);
+    bind(e, 3, in_parts ? value_parts_ : attn8_);
     bind(e, 4, attns_);
     [e setBytes:&args length:sizeof args atIndex:5];
     bind_pass(e, 6, p);
     bind(e, 7, kv_factors_, size_t(b.kv_layer) * cfg::kKvFactors * 4);
-    const int split = std::min(4, chunks);
-    [e setThreadgroupMemoryLength:ns(split * 32 * m / 2 * 16) atIndex:0];
-    [e dispatchThreadgroups:size3(queries / m, a.head_dim / 64, a.kv_heads) threadsPerThreadgroup:size3(32 * split)];
+    if (!in_parts) {
+        const int split = std::min(4, chunks);
+        [e setThreadgroupMemoryLength:ns(split * 32 * 16 / 2 * 16) atIndex:0];
+        [e dispatchThreadgroups:size3(tiles, columns, a.kv_heads) threadsPerThreadgroup:size3(32 * split)];
+        return;
+    }
+    const int parts = kValueParts;
+    [e setBytes:&parts length:4 atIndex:8];
+    [e dispatchThreadgroups:size3(tiles / 4, columns * parts, a.kv_heads) threadsPerThreadgroup:size3(32 * 4)];
+    barrier(e, "global_values");
+    [e setComputePipelineState:pso("values_sum")];
+    bind(e, 0, value_parts_);
+    bind(e, 3, attn8_);
+    [e dispatchThreadgroups:size3(tiles, columns, a.kv_heads) threadsPerThreadgroup:kSimd];
 }
 
 // Expects the normalized, quantized input in x8 / xs. Leaves the input of what follows there, normalized with next_norm.
@@ -327,7 +343,7 @@ void Engine::encode_block(__strong Encoder& e, const Block& b, const Pass& p, id
     barrier(e, "prepare");
 
     encode_attention(e, b, a, p);
-    barrier(e, "values");
+    barrier(e, b.global ? "global_values" : "values");
     capture(e, Tap::Output, {attn8_}, {attns_}, b.o.in, p);
     encode_matmul(e, b.o, {attn8_}, {attns_}, {residual_}, p);
     barrier(e, "o");

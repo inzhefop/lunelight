@@ -103,6 +103,7 @@ private:
         id<MTLBuffer> kv[4];  // K, V, scales of K, scales of V
     };
     static constexpr size_t kPassStride = 1024;
+    static constexpr int kValueParts = 16, kPartsFrom = 400;  // long contexts sum the values in parts, from this many chunks on (measured)
     struct Pass {
         int rows, base;
         int slot;  // index into pass_: 0 target, 1 drafter
@@ -163,7 +164,7 @@ private:
     size_t final_norm_, draft_final_norm_;
 
     // Activations. x8 / xs: quantized rows and their scales.
-    id<MTLBuffer> h_, x8_, xs_, yq_, yk_, yv_, q_, qs_, scores_, stats_, attn_weights_, attn8_, attns_, residual_, ffn8_, ffns_, hidden_, logits_;
+    id<MTLBuffer> h_, x8_, xs_, yq_, yk_, yv_, q_, qs_, scores_, stats_, attn_weights_, value_parts_, attn8_, attns_, residual_, ffn8_, ffns_, hidden_, logits_;
     id<MTLBuffer> draft_h_, draft_states_, draft_logits_, draft_tokens_, draft_step_, round_args_, pool_, tree_, choices_, shortlists_;
     id<MTLBuffer> tokens_, pass_, rope_[2];
     id<MTLBuffer> captured_;

@@ -11,6 +11,7 @@ Measured 2026-12-30 on the same machine with the same prompts and sampling (temp
 | 60K | no thinking | 11.2 | **32.5** | 2.9x |
 | 2K | no thinking, without drafter | 15.9 | 18.6 | 1.2x |
 
+- The table is from before two attention speedups on the same day (docs/PLAN.md, M8). In alternating runs against that version, with a browser also using the GPU, replies at 2K are 6% faster (53.6 against 50.6 tok/s, three runs each). At 60K the round time in `lune-bench` is about 15% lower; real replies there gained 1 to 16% in three noisy comparisons. The table has not been measured again on a quiet machine.
 - Prompt reading over the full 59K prompt: 403-446 tok/s against 252, so about 2.3 instead of 3.9 minutes.
 - Heat matters. With breaks between runs, 2K without thinking reaches 52-53 tok/s, right after a long job 44-49. With thinking, five seeds in a row (minutes of full load) averaged 54 instead of 61-66. Earlier 60K runs on a hotter machine gave 27.3 to 30.0.
 - `fast.bin` (18.8 GB): 56 tok/s where `lunelight.bin` reaches 52 in alternating runs.

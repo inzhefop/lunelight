@@ -92,7 +92,7 @@ Each one ends at a gate that must pass before the next starts.
 
 **M2. Fast kernels.** Interleaved weight layout, 1-row and 2-to-8-row matmul, large-batch prefill on the Neural Accelerators, single-pass global attention.
 *Gate:* 1-row decode reaches at least 85% of measured bandwidth, and 8 rows cost at most 1.2x of 1 row, both measured at 2K and at 60K. Same outputs as M1.
-*Status, 2026-12-30:* kernels done, gate partly met. A pass costs the same for 1 to 16 rows, which beats the second condition. Matrix products reach 450-490 GB/s, 76-83% of the measured bandwidth instead of 85%. A pass takes 44 ms with the 18 GB file and 48-50 ms with the 20 GB file at 2K, and about 15% more at 60K.
+*Status, 2026-12-30:* kernels done, gate partly met. A pass costs the same for 1 to 16 rows, which beats the second condition. Matrix products reach 450-490 GB/s, 76-83% of the measured bandwidth instead of 85%. A pass takes 44 ms with the 18 GB file and 47-48 ms with the 20 GB file at 2K, and about 22% more at 60K (`lune-bench`, which now fills the KV with random numbers; with an empty KV it skipped the value sums and made 60K look faster).
 
 **M3. Usable in SillyTavern.** Server, sampler chain, streaming, cancel, in-memory prefix reuse, basic statistics page.
 *Gate:* a long real chat works, including swipe, edit, continue and stop.
@@ -128,6 +128,11 @@ Each one ends at a gate that must pass before the next starts.
 | Drafter with 6 or 4 bits | Read less per draft step | No: over five seeds, 4 bits gave 51.9 instead of 54.7 tok/s without thinking and 55.0 instead of 54.0 with it. 6 bits was slower in both |
 | Drafter head shortlist | Avoid the full 262144-token head per draft step | **Kept.** 86,944 tokens cover 99.8% of the target's probability in English. Saves 0.35 ms per draft step, about 3% per round, at the same acceptance (0.633 and 0.634). Texts in which more than 2% of the tokens are missing, such as German or code, use the full head |
 | DFlash | Draft a whole block in one pass, from hidden states of six target layers | No, judged offline and not built in. The published drafter for stock Gemma 4 31B on 12 self-play scenes (temperature 1, min-p 0.05), with trees of 16 nodes: 3.01 tokens per round against 3.07 with 4 MTP steps. With measured times for our passes and an assumed 5 ms for a DFlash pass, it is slower in 10 of 12 scenes (median -3.4 tok/s at 2K). The mean is 2 tok/s higher only because of two scenes, one of them stuck in a loop. On a code answer it beats MTP (7.7 against 7.0 with a single chain). Not tested above 2K. DFlash2 has no weights for this model |
+| Visibility per chunk | Test which slots a row sees only in chunks at the edges, and use 16 queries per product where that is faster | **Kept.** The test took as long as the product. In three alternating runs against the old engine, rounds at 2K took about 55 instead of 61 ms, with the same tokens |
+| Value sums in parts | At 60K, let 4 simdgroups share the values of a chunk, sum 16 parts apart | **Kept** from 25.6K tokens on: 1.4 ms per pass and 5% of prefill time at 60K. With the row above, rounds at 60K took about 73 instead of 86 ms |
+| Reading weights ahead | Load the next matrix into the chip's cache during attention | No: the same speed or slower, although a second read of up to 48 MB is about 1.6 times as fast |
+| Two weight tiles at once | Start two products before using either | No: 4-7% faster for small matrices alone, slower for large ones, no gain in the engine |
+| Skipping more chunks | Raise the limit below which attention ignores a chunk of old tokens (1e-6) | No: at 60K nothing gets faster up to 1e-4, and from 3e-4 on the KL rises to 0.06 and more |
 | DFlash and MTP together | Mix both distributions for the first levels of the tree | No: up to 3.45 tokens per round, but the extra pass costs more than that gains (median -1.9 tok/s for the best mix). Scripts: `lab/dflash.py`, `lab/dflash_mix.py` |
 
 Not planned: Neural Engine or CPU offload (they share the same memory bandwidth), and layer skipping (changes the output).
