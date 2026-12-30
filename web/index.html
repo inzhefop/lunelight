@@ -4,40 +4,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Lunelight</title>
-<h1>Lunelight</h1>
-<p>Status: <b id="state">connecting</b> <progress id="progress" max="1" value="0" hidden></progress></p>
+<style>
+  body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  h1, header p { text-align: center; }
+  fieldset { margin: 0 0 1.5rem; padding: .75rem 1rem 1rem; min-width: 0; overflow-x: auto; }
+  legend { font-weight: bold; }
+  table { width: 100%; }
+  #settings td { vertical-align: top; padding: .35rem 0; }
+  #settings td:first-child { width: 11rem; }
+  #settings input[name=cache_folder] { width: 100%; box-sizing: border-box; }
+  #last { table-layout: fixed; }
+  #last td, #replies td, #replies th { text-align: center; }
+</style>
 
-<h2>Last reply</h2>
-<table>
-  <tr><td>Speed<td id="speed">-
-  <tr><td>Tokens per round<td id="round">-
-  <tr><td>Context used<td id="context">-
-  <tr><td>Prompt reused<td id="reused">-
-  <tr><td>GPU memory<td id="memory">-
-  <tr><td>Cache on SSD<td id="cache">-
-</table>
+<header>
+  <h1>Lunelight</h1>
+  <p>Status: <b id="state">connecting</b> <progress id="progress" max="1" value="0" hidden></progress></p>
+</header>
 
-<h2>Settings</h2>
+<fieldset>
+  <legend>Current or last reply</legend>
+  <table id="last" border="1" cellpadding="6">
+    <tr><th>Speed<th>Tokens per round<th>Context used<th>Prompt reused</tr>
+    <tr><td id="speed">-<td id="round">-<td id="context">-<td id="reused">-</tr>
+  </table>
+</fieldset>
+
+<fieldset>
+  <legend>Memory</legend>
+  GPU memory: <b id="memory">-</b><br>
+  Cache on SSD: <b id="cache">-</b>
+</fieldset>
+
 <form id="settings">
-  <p><label>Cache folder: <input name="cache_folder" size="60" spellcheck="false" placeholder="no cache"></label>
-    <br><small>The full path. Chats are kept here, so that returning to one does not read it again. Leave it empty for no cache.
-    A new folder starts empty: the old one keeps its files, and you can delete it.</small></p>
-  <p><label>Maximum cache size, GB: <input name="cache_gb" type="number" min="1" max="2000" step="any" required></label>
-    <br><small>When it is full, the chats that were not used for the longest time are deleted from the cache. SillyTavern keeps its own copy of every chat.</small></p>
-  <p><label>Context, tokens: <input name="context" type="number" min="4096" max="131072" step="1024" required></label>
-    <br><small>Set the same number in SillyTavern. More context needs more memory.</small></p>
-  <p><label>Who can connect: <select name="host"><option value="127.0.0.1">This Mac</option><option value="0.0.0.0">Local network</option></select></label>
-    <br><small>There is no password. Choose the local network only at home.</small></p>
-  <p><label>Port: <input name="port" type="number" min="1024" max="65535" required></label></p>
-  <p><button>Save and restart</button> <span id="saved" role="status"></span></p>
+<fieldset>
+  <legend>Settings</legend>
+  <table>
+    <tr><td><label for="cache_folder">Cache folder</label>
+      <td><input id="cache_folder" name="cache_folder" spellcheck="false" placeholder="no cache">
+        <br><small>The full path. Chats are kept here, so that returning to one does not read it again. Leave it empty for no cache.
+        A new folder starts empty: the old one keeps its files, and you can delete it.</small>
+    <tr><td><label for="cache_gb">Maximum cache size</label>
+      <td><input id="cache_gb" name="cache_gb" type="number" min="1" max="2000" step="any" required> GB
+        <br><small>When it is full, the chats that were not used for the longest time are deleted from the cache. SillyTavern keeps its own copy of every chat.</small>
+    <tr><td><label for="context_size">Context</label>
+      <td><input id="context_size" name="context" type="number" min="4096" max="131072" step="1024" required> tokens
+        <br><small>Set the same number in SillyTavern. More context needs more memory.</small>
+    <tr><td><label for="host">Who can connect</label>
+      <td><select id="host" name="host"><option value="127.0.0.1">This Mac</option><option value="0.0.0.0">Local network</option></select>
+        <br><small>There is no password. Choose the local network only at home.</small>
+    <tr><td><label for="port">Port</label>
+      <td><input id="port" name="port" type="number" min="1024" max="65535" required>
+    <tr><td><td><button>Save and restart</button> <span id="saved" role="status"></span>
+  </table>
+</fieldset>
 </form>
 
-<h2>Replies</h2>
-<p>A low reuse means the start of the prompt changed since the last reply, so it had to be read again.</p>
-<table border="1" cellpadding="4">
-  <thead><tr><th>Time<th>Prompt<th>Reused<th>Prompt read<th>Reply<th>Tokens/s<th>Per round<th>End</thead>
-  <tbody id="history"></tbody>
-</table>
+<fieldset>
+  <legend>Reply history</legend>
+  <table id="replies" border="1" cellpadding="4">
+    <thead><tr><th>Time<th>Prompt<th>Reused<th>Prompt read<th>Reply<th>Tokens/s<th>Per round<th>End</thead>
+    <tbody id="history"></tbody>
+  </table>
+  <p><small>Prompt and reply are in tokens. A low reuse means the start of the prompt changed since the last reply, so it had to be read again.</small></p>
+</fieldset>
 
 <script>
   const $ = id => document.getElementById(id), n = x => (x ?? 0).toLocaleString("en"), ends = { eos: "finished", limit: "length limit", word: "stop text", stopped: "cancelled" };
