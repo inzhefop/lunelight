@@ -81,7 +81,7 @@ Decided with the user:
 - C++ with Objective-C++ and hand-written Metal kernels. M5-only, no fallback paths.
 - Custom mixed quant averaging about 5 bits, tuned by KL divergence against bf16.
 - 64K context, everything preallocated at startup.
-- Text only (skip `model.vision_tower.*` and `model.embed_vision.*`). Grammar / JSON schema, parallel swipes and DRY/XTC are out of scope.
+- Text only (skip `model.vision_tower.*` and `model.embed_vision.*`). Grammar / JSON schema, parallel swipes and XTC are out of scope. DRY was added later, against repeated phrases.
 - SSD prompt cache, and a web UI for settings and statistics.
 - A small SillyTavern extension that trims old messages in large blocks and refreshes the chat summary at the same moment, so both prompt changes cost one re-prefill. Chats are expected to exceed 64K.
 
@@ -124,6 +124,8 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 
 **The drafter scores only common tokens in English text.** Its output matrix is stored with 86,944 common tokens first (`scripts/make_draft_words.py`, `Engine::draft_tokens()`), and `Generator::english` decides per prompt whether they are enough. Draft logits are in that order, not in the order of token ids.
 
+**DRY differs from llama.cpp in two ways** (`Sampler::find_repeats`): control tokens are never penalized, and thoughts are left out on both sides. A range of 0 turns it off, which is SillyTavern's default.
+
 **Rounds are encoded ahead.** While the GPU runs a round, the CPU encodes the next one for all start positions it could have (`Pass::slack`). Whatever depends on the result is read from `RoundArgs` and `PassArgs` buffers, so do not put such values into `setBytes`.
 
 ## Architecture constraints
@@ -133,7 +135,7 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 - **Speculation must be exact under sampling.** Accept or reject against the target's post-sampler distribution and resample from the residual on rejection. Apply the same sampler chain to the drafter. Greedy-match acceptance is a bug here, not a simplification.
 - **Sliding KV cannot be rewound past its ring.** SillyTavern edits the prompt near the end on most turns (author's note, lorebook, swipes), so rings are larger than 1024 and full sliding-state snapshots are taken at turn boundaries. Global KV is append-only and can be truncated freely. The SSD cache mirrors this: a shared append-only global log plus sliding snapshots.
 - **Long context changes the balance.** At 60K, llama.cpp's draft round costs 2.8x a plain step and speculation becomes a net loss. Benchmark every decode change at 60K as well as 2K.
-- **No allocation after startup.** All weights, KV, scratch and I/O staging are reserved up front. `maxBufferLength` is 30.15 GB, so weights may need more than one buffer. Enforce the budget in our own code, because Metal will not protect the system from overcommit: `iogpu.wired_limit_mb` is raised on this machine (43008, earlier 49152, which is all of RAM).
+- **No allocation after startup**, except that the server frees the whole model after `idle_minutes` without a request (default 10, 0: never) and loads it again for the next one. All weights, KV, scratch and I/O staging are reserved up front. `maxBufferLength` is 30.15 GB, so weights may need more than one buffer. Enforce the budget in our own code, because Metal will not protect the system from overcommit: `iogpu.wired_limit_mb` is raised on this machine (43008, earlier 49152, which is all of RAM).
 - **Wiring nearly all RAM panics the kernel** ("watchdog timeout: no checkins from watchdogd"). It happened twice when an MLX script wired 47 GB. Any script that puts a large model on the GPU must cap its own memory and call `guard.start()` from `scripts/guard.py`.
 - **Quality checks need layer streaming.** The bf16 model is 61 GB and does not fit in RAM. Reference logits are computed by streaming layers from SSD over a batch of sequences.
 
@@ -151,7 +153,7 @@ The server imitates llama.cpp's server, with SillyTavern's API type set to "llam
 - Endpoints it calls: `GET /v1/models` (must return a `data` array), `GET /props` (must include `chat_template`), `POST /tokenize` with `{content}` returning `{tokens}`, `POST /completion`, and `/slots`.
 - Streaming is SSE. Each event carries `content`; `index` > 0 means an extra swipe.
 - `/completion` prompts contain literal control tokens such as `<|turn>`, which must parse as special tokens. Do not add a second BOS. `/tokenize` parses special tokens but adds none by default.
-- Requests carry many samplers at once and several aliases for the same value. `samplers` gives the order, `logit_bias` is an array of `[id, value]` pairs where `false` means ban. Fields for unsupported features (DRY, XTC, `grammar`, `json_schema`) can be present; if a request sets one to a non-neutral value, report it in the log and web UI instead of ignoring it silently.
+- Requests carry many samplers at once and several aliases for the same value. `samplers` gives the order, `logit_bias` is an array of `[id, value]` pairs where `false` means ban. Fields for unsupported features (XTC, `grammar`, `json_schema`) can be present; if a request sets one to a non-neutral value, report it in the log and web UI instead of ignoring it silently.
 - SillyTavern shows the model's empty thought block as text unless the reasoning template "Gemma 4" and Auto-Parse are on.
 - A character's lorebook changes the *start* of the prompt whenever other entries match, which costs a new prefill. The extension therefore continues the last prompt word for word for its summary. `generateRaw` puts the user's name in front of a plain string, so pass a system message.
 - To test, run a copy of SillyTavern with `--dataRoot` and `--configPath` in a scratch folder. Never use the user's own data.

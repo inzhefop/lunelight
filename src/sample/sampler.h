@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <random>
 #include <span>
 #include <unordered_map>
@@ -18,6 +19,10 @@ struct SamplerSettings {
     float typical_p = 1.0f, top_p = 1.0f, min_p = 0.05f;
     float repeat_penalty = 1.0f, presence_penalty = 0.0f, frequency_penalty = 0.0f;
     int penalty_last_n = 64;                          // -1: whole context
+    // DRY: a token that would continue a repeated sequence loses multiplier * base^(length of the repeat - allowed_length).
+    float dry_multiplier = 0.0f, dry_base = 1.75f;    // multiplier 0: off
+    int dry_allowed_length = 2, dry_last_n = -1;      // -1: whole context
+    std::function<bool(int32_t)> dry_breaker;         // tokens that no repeated sequence may contain
     std::vector<std::pair<int32_t, float>> logit_bias;  // -infinity bans a token
 };
 
@@ -44,6 +49,7 @@ public:
 private:
     bool penalties() const { return s_.repeat_penalty != 1 || s_.presence_penalty != 0 || s_.frequency_penalty != 0; }
     float adjusted(int32_t id, float logit) const;
+    void find_repeats(std::span<const int32_t> history);
 
     SamplerSettings s_;
     float reach_ = 0, margin_ = 0;
@@ -51,6 +57,7 @@ private:
     int fallbacks_ = 0;
     std::unordered_map<int32_t, float> bias_;
     std::unordered_map<int32_t, int> counts_;
+    std::unordered_map<int32_t, float> dry_;  // tokens that would continue a repeat, with their penalties
 };
 
 int32_t sample(const Distribution& d, double u);

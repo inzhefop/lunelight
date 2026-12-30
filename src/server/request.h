@@ -16,6 +16,7 @@ struct CompletionRequest {
     bool stream = false;
     bool ignore_end = false;
     std::vector<std::string> stop;
+    std::vector<std::string> dry_breakers{"\n", ":", "\"", "*"};  // texts that no repeated sequence may contain
     std::vector<std::string> ignored;  // active settings that Lunelight does not support, for the log and the web UI
 
     static CompletionRequest parse(const nlohmann::json& body);

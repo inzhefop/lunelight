@@ -50,6 +50,9 @@
     <tr><td><label for="context_size">Context</label>
       <td><input id="context_size" name="context" type="number" min="4096" max="131072" step="1024" required> tokens
         <br><small>Set the same number in SillyTavern. More context needs more memory.</small>
+    <tr><td><label for="idle_minutes">Free memory after</label>
+      <td><input id="idle_minutes" name="idle_minutes" type="number" min="0" max="1440" step="1" required> minutes without a request
+        <br><small>The next reply loads the model again. The cache keeps the chat, so without a cache it has to be read again too. 0: never.</small>
     <tr><td><label for="host">Who can connect</label>
       <td><select id="host" name="host"><option value="127.0.0.1">This Mac</option><option value="0.0.0.0">Local network</option></select>
         <br><small>There is no password. Choose the local network only at home.</small>
@@ -78,7 +81,7 @@
       const s = await (await fetch("/api/stats")).json(), now = s.now, last = now ?? s.history[0], e = s.engine;
       if (restart === "down") { restart = ""; $("saved").textContent = "Saved. The new settings are in use."; read_settings(); }
       const reading = now?.phase === "prompt", unread = reading ? now.prompt_tokens - now.reused : 0;
-      $("state").textContent = !now ? "ready" : reading ? `reading the prompt, ${n(now.done)} of ${n(unread)} tokens` : `writing, ${n(now.tokens)} tokens`;
+      $("state").textContent = e.state === "loading" ? "loading the model" : !now ? (e.state === "asleep" ? "asleep, memory is free until the next request" : "ready") : reading ? `reading the prompt, ${n(now.done)} of ${n(unread)} tokens` : `writing, ${n(now.tokens)} tokens`;
       $("progress").hidden = !reading;
       $("progress").value = reading ? now.done / Math.max(1, unread) : 0;
       $("memory").textContent = e.memory_gb.toFixed(1) + " GB";
@@ -116,7 +119,7 @@
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const f = form.elements, button = form.querySelector("button"), port = Number(f.port.value);
-    const changes = { context: Number(f.context.value), cache_gb: Number(f.cache_gb.value), host: f.host.value, port };
+    const changes = { context: Number(f.context.value), cache_gb: Number(f.cache_gb.value), idle_minutes: Number(f.idle_minutes.value), host: f.host.value, port };
     if (f.cache_folder.value !== folder) changes.cache_folder = f.cache_folder.value;
     button.disabled = true;
     try {

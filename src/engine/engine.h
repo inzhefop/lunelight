@@ -21,6 +21,8 @@ public:
     static constexpr int kDecodeRows = 16;      // same cost for 1 to 16 rows
 
     Engine(const MetalContext& ctx, const std::string& weights, int context_cells, int sliding_cells = 4096);
+    ~Engine();  // gives all memory back
+    Engine(const Engine&) = delete;
 
     // Runs tokens at positions base, base + 1, ... and waits. With Logits::All, logits(row) holds every row.
     enum class Logits { None, Last, All };

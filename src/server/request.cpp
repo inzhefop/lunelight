@@ -34,6 +34,16 @@ CompletionRequest CompletionRequest::parse(const json& body) {
     s.presence_penalty = pick(body, {"presence_penalty"}, 0.0f);
     s.frequency_penalty = pick(body, {"frequency_penalty"}, 0.0f);
     if (!(s.repeat_penalty > 0)) s.repeat_penalty = 1;
+    s.dry_multiplier = pick(body, {"dry_multiplier"}, 0.0f);
+    s.dry_base = pick(body, {"dry_base"}, 1.75f);
+    if (!(s.dry_base >= 1)) s.dry_base = 1.75f;
+    s.dry_allowed_length = pick(body, {"dry_allowed_length"}, 2);
+    s.dry_last_n = pick(body, {"dry_penalty_last_n"}, -1);
+    if (const auto it = body.find("dry_sequence_breakers"); it != body.end() && it->is_array()) {
+        r.dry_breakers.clear();
+        for (const auto& x : *it)
+            if (x.is_string() && !x.get<std::string>().empty()) r.dry_breakers.push_back(x);
+    }
     r.max_tokens = pick(body, {"n_predict", "max_tokens", "max_new_tokens", "max_length"}, 512);
     r.stream = pick(body, {"stream"}, false);
     r.ignore_end = pick(body, {"ignore_eos", "ban_eos_token"}, false);
@@ -71,13 +81,14 @@ CompletionRequest CompletionRequest::parse(const json& body) {
         // A sampler that is missing from the list is off, as in llama.cpp.
         const auto off = [&](SamplerSettings::Stage stage) { return std::find(s.order.begin(), s.order.end(), stage) == s.order.end(); };
         if (off(Penalties)) s.repeat_penalty = 1, s.presence_penalty = s.frequency_penalty = 0;
+        if (std::find(it->begin(), it->end(), "dry") == it->end()) s.dry_multiplier = 0;
         if (off(Temperature) && s.temperature > 0) s.temperature = 1;
     }
 
     const auto number = [&](const char* name, double neutral) {
         if (const auto it = body.find(name); it != body.end() && it->is_number() && std::fabs(it->get<double>() - neutral) > 1e-6) r.ignored.push_back(name);
     };
-    number("dry_multiplier", 0), number("xtc_probability", 0), number("mirostat", 0), number("dynatemp_range", 0);
+    number("xtc_probability", 0), number("mirostat", 0), number("dynatemp_range", 0);
     number("top_n_sigma", body.contains("top_n_sigma") && body["top_n_sigma"].is_number() && body["top_n_sigma"].get<double>() <= 0 ? body["top_n_sigma"].get<double>() : -1);
     number("smoothing_factor", 0), number("top_a", 0), number("tfs_z", 1), number("tfs", 1), number("n_probs", 0);
     for (const char* name : {"grammar", "json_schema", "grammar_string"})
@@ -99,6 +110,10 @@ nlohmann::json merge_settings(nlohmann::json stored, const nlohmann::json& chang
     if (const auto x = changes.find("cache_gb"); x != changes.end()) {
         need(x->is_number() && *x >= 1 && *x <= 2000, "The SSD cache must be between 1 and 2000 GB.");
         stored["cache_gb"] = *x;
+    }
+    if (const auto x = changes.find("idle_minutes"); x != changes.end()) {
+        need(x->is_number_integer() && *x >= 0 && *x <= 1440, "The idle time must be between 0 and 1440 minutes.");
+        stored["idle_minutes"] = *x;
     }
     if (const auto x = changes.find("cache_folder"); x != changes.end()) {
         need(x->is_string(), "The cache folder must be text.");

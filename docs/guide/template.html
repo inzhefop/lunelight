@@ -67,7 +67,8 @@
         <tr><td>Min P</td><td colspan="2"><b>{{MIN_P}}</b>, as the author suggests</td></tr>
         <tr><td>Top K, Top P, Typical P</td><td colspan="2">off: 0, 1, 1</td></tr>
         <tr><td>Penalties</td><td colspan="2">off: repetition 1, frequency 0, presence 0</td></tr>
-        <tr><td>DRY, XTC, Mirostat, Adaptive-P</td><td colspan="2">off. Lunelight doesn't support them</td></tr>
+        <tr><td>DRY, against repeated phrases</td><td colspan="2">Multiplier <b>{{DRY}}</b>, Base {{DRY_BASE}}, Allowed Length {{DRY_LENGTH}}, Penalty Range <b>{{DRY_RANGE}}</b> (0 is off)</td></tr>
+        <tr><td>XTC, Mirostat, Adaptive-P</td><td colspan="2">off. Lunelight doesn't support them</td></tr>
       </table>
       <p style="margin-top:4mm"><b>Response is a limit, not a target.</b> Thinking counts towards it, so it is higher there. If it's too low, the reply breaks off or never starts.</p>
       <p><b>Temperature is the one to play with.</b> Higher is more surprising, lower more predictable. Click the save icon next to the preset's name afterwards, or a profile change brings back the old value.</p>

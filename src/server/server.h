@@ -10,6 +10,7 @@ struct ServerSettings {
     int port = 8080, context = 65536;
     std::string cache_folder = "cache";  // prompt cache on SSD, "": none
     double cache_gb = 60;
+    int idle_minutes = 10;  // without a request for this long, the model's memory is freed until the next one. 0: never
     std::string file;  // where these settings are stored
     static ServerSettings load(const std::string& path);  // missing file or fields: defaults
 };

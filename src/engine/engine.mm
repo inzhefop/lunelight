@@ -137,6 +137,14 @@ Engine::Engine(const MetalContext& ctx, const std::string& path, int context_cel
     [ctx.queue() addResidencySet:residency_];
 }
 
+Engine::~Engine() {
+    next_ = {};
+    [ctx_.queue() removeResidencySet:residency_];
+    [residency_ endResidency];
+    [residency_ removeAllAllocations];
+    [residency_ commit];
+}
+
 Engine::Block Engine::block(const std::string& p, bool global, bool drafter) {
     const cfg::Attention& a = global ? cfg::kGlobal : cfg::kSliding;
     Block b{};

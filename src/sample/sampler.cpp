@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "model/config.h"
+#include "text/tokenizer.h"
 
 namespace lune {
 
@@ -24,7 +25,7 @@ Sampler::Sampler(SamplerSettings settings) : s_(std::move(settings)), bias_(s_.l
     }
     if (s_.temperature <= 0) reach_ = 0, bounded = true, mass = false;
     needs_full_ = mass || !bounded;
-    margin_ = needs_full_ ? 1.0f : reach_ + 0.01f + (penalties() || !bias_.empty() ? 2.0f : 0.0f);
+    margin_ = needs_full_ ? 1.0f : reach_ + 0.01f + (penalties() || s_.dry_multiplier > 0 || !bias_.empty() ? 2.0f : 0.0f);
 }
 
 float Sampler::adjusted(int32_t id, float logit) const {
@@ -32,8 +33,37 @@ float Sampler::adjusted(int32_t id, float logit) const {
         logit = logit > 0 ? logit / s_.repeat_penalty : logit * s_.repeat_penalty;
         logit -= s_.presence_penalty + s_.frequency_penalty * float(c->second);
     }
+    if (const auto d = dry_.find(id); d != dry_.end()) logit -= d->second;
     if (const auto b = bias_.find(id); b != bias_.end()) logit += b->second;
     return logit;
+}
+
+// Compares the end of the text with every earlier place, like llama.cpp. Two differences: control tokens are never penalized, so
+// that a reply can always end, and thoughts are left out on both sides, because a reply is meant to use what was thought before.
+void Sampler::find_repeats(std::span<const int32_t> history) {
+    constexpr int kLongest = 64;
+    constexpr float kMost = 100;
+    dry_.clear();
+    if (s_.dry_multiplier <= 0 || s_.dry_last_n == 0) return;
+    for (size_t i = history.size(); i-- > 0 && history[i] != token::kChannelClose && history[i] != token::kTurnOpen;)
+        if (history[i] == token::kChannelOpen) return;
+    if (s_.dry_last_n > 0) history = history.last(std::min(history.size(), size_t(s_.dry_last_n)));
+    const int n = int(history.size()), allowed = std::max(s_.dry_allowed_length, 1);
+    const auto back = [&](int i) { return history[size_t(n - 1 - i)]; };
+    int limit = 0;
+    while (limit < std::min(n, kLongest) && back(limit) > token::kTurnClose && !(s_.dry_breaker && s_.dry_breaker(back(limit)))) ++limit;
+    if (limit < allowed) return;
+    bool thought = false;
+    for (int i = 1; i < n; ++i) {
+        const int32_t t = back(i), next = back(i - 1);
+        if (t == token::kChannelClose || t == token::kChannelOpen) thought = t == token::kChannelClose;
+        if (t != back(0) || thought || next <= token::kTurnClose) continue;
+        int length = 1;
+        while (length < limit && i + length < n && back(i + length) == back(length)) ++length;
+        if (length < allowed) continue;
+        float& penalty = dry_[next];
+        penalty = std::max(penalty, std::min(kMost, s_.dry_multiplier * std::pow(s_.dry_base, float(length - allowed))));
+    }
 }
 
 static void normalize(Distribution& d) {
@@ -49,11 +79,12 @@ void Sampler::distribution(std::span<const int32_t> history, const Shortlist& li
         const size_t n = s_.penalty_last_n < 0 ? history.size() : std::min(history.size(), size_t(s_.penalty_last_n));
         for (const int32_t t : history.last(n)) ++counts_[t];
     }
+    find_repeats(history);
     const auto lower_first = [](const Candidate& a, const Candidate& b) { return a.logit > b.logit || (a.logit == b.logit && a.id < b.id); };
     out.clear();
     bool complete = !needs_full_ && list.count <= LUNE_SHORTLIST;
     if (complete) {
-        const auto special = [&](int32_t id) { return counts_.contains(id) || bias_.contains(id); };
+        const auto special = [&](int32_t id) { return counts_.contains(id) || bias_.contains(id) || dry_.contains(id); };
         float top = -std::numeric_limits<float>::infinity();
         const auto add = [&](int32_t id, float logit) { out.push_back({id, logit, 0}), top = std::max(top, logit); };
         for (int i = 0; i < list.count; ++i)
@@ -61,13 +92,15 @@ void Sampler::distribution(std::span<const int32_t> history, const Shortlist& li
         for (const auto& [id, count] : counts_) add(id, adjusted(id, full[id]));
         for (const auto& [id, b] : bias_)
             if (!counts_.contains(id)) add(id, adjusted(id, full[id]));
+        for (const auto& [id, penalty] : dry_)
+            if (!counts_.contains(id) && !bias_.contains(id)) add(id, adjusted(id, full[id]));
         complete = top - reach_ >= list.top - margin_;  // otherwise unlisted tokens could pass too
     }
     if (!complete) {
         ++fallbacks_;
         out.clear();
         float top = -std::numeric_limits<float>::infinity();
-        const bool plain = counts_.empty() && bias_.empty();
+        const bool plain = counts_.empty() && bias_.empty() && dry_.empty();
         for (int i = 0; i < cfg::kVocab; ++i) top = std::max(top, full[i]);
         for (int i = 0; i < cfg::kVocab; ++i) {
             // Penalties move single tokens only, so the untouched best token bounds what matters.
