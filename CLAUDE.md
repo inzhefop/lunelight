@@ -112,7 +112,7 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 
 - `src/engine/engine.mm` with `kernels/engine.metal`: the target and the drafter as `Block`s that share kernels and buffers. `Engine::round` encodes a whole round in one command buffer: draft steps, then one target pass over the draft tree.
 - `src/engine/generator.mm`: text, KV reuse and acceptance. `src/sample/`: the sampler chain and the exact acceptance rule (`accept_draft`).
-- `src/engine/kv_store.mm`: the SSD prompt cache. The user can choose any folder for it, so it only touches files with its own names. `src/server/`: HTTP, llama.cpp's API, statistics and settings. `web/index.html` is served from the source folder; the user wants the look of plain HTML, with only a few lines of CSS for the layout.
+- `src/engine/kv_store.mm`: the SSD prompt cache. The user can choose any folder for it, so it only touches files with its own names. `src/server/`: HTTP, llama.cpp's API, statistics and settings. `web/index.html` is served from the source folder; the user wants it modern and clean: one file without a framework or anything from the network, light and dark.
 - `extension/` is the SillyTavern extension. It is plain JavaScript and only talks to SillyTavern's own functions.
 - `sillytavern/` has the settings to import into SillyTavern, with and without thinking. They follow the model author's templates. `docs/guide/build.py` builds `docs/lunelight-sillytavern.pdf` from them, `docs/summary/build.py` the project summary.
 - `src/model/quant.h` defines the weight format, `src/model/calibrate.cpp` the calibrated rounding, `src/model/source.cpp` the renaming and reordering of the published weights.

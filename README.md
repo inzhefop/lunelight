@@ -115,7 +115,7 @@ Change them on the web page or in `lunelight.json` in the repository's folder. A
 | `weights` | `models/lunelight/lunelight.bin` | |
 | `context` | 65536 | Tokens. More needs more memory: 128K takes about 2 GB extra |
 | `host`, `port` | `127.0.0.1`, 8765 | |
-| `cache_folder`, `cache_gb` | `cache`, 60 | Prompt cache. An empty folder name turns it off |
+| `cache_folder`, `cache_gb` | `cache`, 60 | Prompt cache on the SSD. 0 GB turns it off; the files already in the folder stay there |
 | `idle_minutes` | 10 | Frees the memory after this time without a request. 0: never |
 
 **The server has no password.** By default only your own Mac can reach it. Open it to other devices only in a network you trust. The prompt cache keeps your chats unencrypted on the disk.

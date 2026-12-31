@@ -134,7 +134,7 @@ private:
         cache_open_ = model_->store != nullptr;
     }
     static std::unique_ptr<KvStore> open_store(Engine& engine, const ServerSettings& s) {
-        if (s.cache_folder.empty()) return nullptr;
+        if (!s.has_cache()) return nullptr;
         if (!can_write_in(s.cache_folder)) {  // for example a drive that is not connected
             std::fprintf(stderr, "cannot use the cache folder %s, running without a cache\n", s.cache_folder.c_str());
             return nullptr;
@@ -205,7 +205,7 @@ void Server::handle(const http::Request& r, http::Connection& c) {
         if (r.path == "/api/stats") {
             json j = statistics_.read();
             j["engine"] = {{"context", settings_.context}, {"memory_gb", gigabytes()}, {"weights", settings_.weights}, {"cache_gb", double(cache_bytes_) / 1e9}, {"cached_chats", cached_chats_.load()}, {"state", state_.load()},
-                           {"cache_max_gb", settings_.cache_gb}, {"cache_state", cache_open_ ? "on" : settings_.cache_folder.empty() ? "off" : "failed"}};
+                           {"cache_max_gb", settings_.cache_gb}, {"cache_state", cache_open_ ? "on" : settings_.has_cache() ? "failed" : "off"}};
             return send(j);
         }
     }
@@ -242,7 +242,7 @@ void Server::change_settings(const json& body, http::Connection& c) {
     } catch (const std::invalid_argument& e) {
         return fail(c, 400, e.what());
     }
-    if (const std::string folder = body.contains("cache_folder") ? stored["cache_folder"].get<std::string>() : ""; !folder.empty() && !can_write_in(folder))
+    if (const std::string folder = body.contains("cache_folder") ? stored["cache_folder"].get<std::string>() : ""; !folder.empty() && stored.value("cache_gb", 1.0) > 0 && !can_write_in(folder))
         return fail(c, 400, "Lunelight cannot write to the cache folder " + folder);
     const std::string partial = settings_.file + ".partial";
     {

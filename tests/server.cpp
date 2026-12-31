@@ -47,6 +47,7 @@ TEST(settings_are_checked_before_they_are_stored) {
     CHECK(j["context"] == 32768 && j["weights"] == "a.bin" && j["port"] == 8080 && j["cache_gb"] == 20);
     CHECK(rejects({{"context", 100}}) && rejects({{"context", "x"}}) && rejects({{"port", 80}}) && rejects({{"host", "evil"}}));
     CHECK(merge_settings(json::object(), {{"idle_minutes", 0}})["idle_minutes"] == 0 && rejects({{"idle_minutes", -1}}) && rejects({{"idle_minutes", 2.5}}));
+    CHECK(merge_settings({{"cache_gb", 20}}, {{"cache_gb", 0}})["cache_gb"] == 0 && rejects({{"cache_gb", 0.5}}) && rejects({{"cache_gb", -1}}) && rejects({{"cache_gb", 2001}}));
     const auto folder = [](const char* text) { return merge_settings(json::object(), {{"cache_folder", text}})["cache_folder"].get<std::string>(); };
     CHECK(folder(" /Volumes/My Disk/cache\n") == "/Volumes/My Disk/cache" && folder("~/cache") == std::string(std::getenv("HOME")) + "/cache" && folder(" ").empty());
     CHECK(rejects({{"cache_folder", "cache"}}) && rejects({{"cache_folder", 5}}) && rejects({{"cache_folder", nullptr}}));

@@ -108,7 +108,7 @@ nlohmann::json merge_settings(nlohmann::json stored, const nlohmann::json& chang
         stored["port"] = *x;
     }
     if (const auto x = changes.find("cache_gb"); x != changes.end()) {
-        need(x->is_number() && *x >= 1 && *x <= 2000, "The SSD cache must be between 1 and 2000 GB.");
+        need(x->is_number() && (*x == 0 || (*x >= 1 && *x <= 2000)), "The SSD cache must be between 1 and 2000 GB, or 0 for no cache.");
         stored["cache_gb"] = *x;
     }
     if (const auto x = changes.find("idle_minutes"); x != changes.end()) {
