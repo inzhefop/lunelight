@@ -37,7 +37,7 @@ uv run --no-project --python 3.13 --with torch --with transformers --with safete
 The engine's own tools:
 
 ```sh
-./start.sh [lunelight.json]                          # the server, with statistics and settings at http://127.0.0.1:8765; builds it if needed, never starts a second one
+./start.sh [lunelight.json]                          # the server on port 8765; builds it if needed, never starts a second one
 lab/g lune-check models/lunelight/X.bin kl 0         # quality: KL against unquantized logits in build/eval (made by lune-teacher)
 lab/g lune-check models/lunelight/X.bin layers 1     # each layer against the HF outputs; also: trace, logits, draft, repeat, tree (all with ROWS, usually 16), greedy 600
 lab/try.sh X 2k 256 "--cells 8192" "--cells 8192 --think"   # speed with sets of options; sizes 2k, 16k, 60k
@@ -83,7 +83,7 @@ Decided with the user:
 - Custom mixed quant averaging about 5 bits, tuned by KL divergence against bf16.
 - 64K context, everything preallocated at startup.
 - Text only (skip `model.vision_tower.*` and `model.embed_vision.*`). Grammar / JSON schema, parallel swipes and XTC are out of scope. DRY was added later, against repeated phrases.
-- SSD prompt cache, and a web UI for settings and statistics.
+- SSD prompt cache. No web UI: there was one, and the user had it removed. Settings are only in `lunelight.json`, statistics only in the terminal.
 - A small SillyTavern extension that trims old messages in large blocks and refreshes the chat summary at the same moment, so both prompt changes cost one re-prefill. Chats are expected to exceed 64K.
 
 ## Model facts that are easy to get wrong
@@ -112,7 +112,7 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 
 - `src/engine/engine.mm` with `kernels/engine.metal`: the target and the drafter as `Block`s that share kernels and buffers. `Engine::round` encodes a whole round in one command buffer: draft steps, then one target pass over the draft tree.
 - `src/engine/generator.mm`: text, KV reuse and acceptance. `src/sample/`: the sampler chain and the exact acceptance rule (`accept_draft`).
-- `src/engine/kv_store.mm`: the SSD prompt cache. The user can choose any folder for it, so it only touches files with its own names. `src/server/`: HTTP, llama.cpp's API, statistics and settings. `web/index.html` is served from the source folder; the user wants it modern and clean: one file without a framework or anything from the network, light and dark.
+- `src/engine/kv_store.mm`: the SSD prompt cache. The user can choose any folder for it, so it only touches files with its own names. `src/server/`: HTTP, llama.cpp's API and the settings, which `ServerSettings::parse` checks at startup.
 - `extension/` is the SillyTavern extension. It is plain JavaScript and only talks to SillyTavern's own functions.
 - `sillytavern/` has the settings to import into SillyTavern, with and without thinking. They follow the model author's templates. `docs/guide/build.py` builds `docs/lunelight-sillytavern.pdf` from them, `docs/summary/build.py` the project summary.
 - `src/model/quant.h` defines the weight format, `src/model/calibrate.cpp` the calibrated rounding, `src/model/source.cpp` the renaming and reordering of the published weights.
@@ -154,7 +154,7 @@ The server imitates llama.cpp's server, with SillyTavern's API type set to "llam
 - Endpoints it calls: `GET /v1/models` (must return a `data` array), `GET /props` (must include `chat_template`), `POST /tokenize` with `{content}` returning `{tokens}`, `POST /completion`, and `/slots`.
 - Streaming is SSE. Each event carries `content`; `index` > 0 means an extra swipe.
 - `/completion` prompts contain literal control tokens such as `<|turn>`, which must parse as special tokens. Do not add a second BOS. `/tokenize` parses special tokens but adds none by default.
-- Requests carry many samplers at once and several aliases for the same value. `samplers` gives the order, `logit_bias` is an array of `[id, value]` pairs where `false` means ban. Fields for unsupported features (XTC, `grammar`, `json_schema`) can be present; if a request sets one to a non-neutral value, report it in the log and web UI instead of ignoring it silently.
+- Requests carry many samplers at once and several aliases for the same value. `samplers` gives the order, `logit_bias` is an array of `[id, value]` pairs where `false` means ban. Fields for unsupported features (XTC, `grammar`, `json_schema`) can be present; if a request sets one to a non-neutral value, report it in the log instead of ignoring it silently.
 - SillyTavern shows the model's empty thought block as text unless the reasoning template "Gemma 4" and Auto-Parse are on.
 - A character's lorebook changes the *start* of the prompt whenever other entries match, which costs a new prefill. The extension therefore continues the last prompt word for word for its summary. `generateRaw` puts the user's name in front of a plain string, so pass a system message.
 - To test, run a copy of SillyTavern with `--dataRoot` and `--configPath` in a scratch folder. Never use the user's own data.

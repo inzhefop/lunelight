@@ -75,7 +75,6 @@ Several prefixes must stay resumable at once, because SillyTavern extensions (su
 | Sampler | Ordered chain, penalties, bias, exact speculative acceptance |
 | KV manager | Rings, snapshots, SSD store |
 | Server | llama.cpp-compatible HTTP and SSE, one generation at a time, cancel on disconnect |
-| Web UI | One embedded static page: settings, live statistics, cache browser |
 | SillyTavern extension | Trims old messages in blocks and refreshes the summary at the same moment |
 | Bench and eval | Roleplay prompts, per-kernel timing, KL against bf16 |
 
@@ -112,7 +111,7 @@ Each one ends at a gate that must pass before the next starts.
 
 **M7. SillyTavern extension and full web UI.** The extension keeps the prompt start fixed until the chat nears the limit, then drops a large block (proposed: 16K tokens) and updates the summary in the same turn. The web UI gets settings, a cache browser, and acceptance and timing charts.
 *Gate:* in a simulated chat that runs well past 64K, a full prefill happens only on trim turns, and the summary covers every dropped message.
-*Status, 2026-12-30:* the extension works in SillyTavern 1.20.2, at 8K and at 64K with 645 messages: the character still knew facts from dropped messages. At 64K the summary prompt reused 64,069 of 64,431 tokens and started after 1.2 s; reading the shortened chat (48.8K tokens) then took 150 s, once, and the next replies started within a second. Not yet run in group chats. The web page shows statistics and changes the settings, including the cache folder and its size; tested in Chrome. It has no cache browser and no charts.
+*Status, 2026-12-30:* the extension works in SillyTavern 1.20.2, at 8K and at 64K with 645 messages: the character still knew facts from dropped messages. At 64K the summary prompt reused 64,069 of 64,431 tokens and started after 1.2 s; reading the shortened chat (48.8K tokens) then took 150 s, once, and the next replies started within a second. Not yet run in group chats. The web page shows statistics and changes the settings, including the cache folder and its size; tested in Chrome. It has no cache browser and no charts. *2026-12-31:* the web page was removed at the user's request; settings are only in `lunelight.json`, and the terminal shows the statistics of each reply.
 
 **M8. Experiments.** Keep only what wins on the roleplay benchmark.
 
@@ -142,7 +141,7 @@ Not planned: Neural Engine or CPU offload (they share the same memory bandwidth)
 
 - **Drafting can lose at long context.** At 60K, llama.cpp is slower with the drafter than without. Acceptance falls only a little (30% at 2K, 23% at 60K, without thinking); the cost of each round is what explodes. Multi-row global attention at 60K is therefore a first-class target in M2, and draft length must adapt to context length.
 - **Context overflow defeats every prompt cache.** Once a chat exceeds 64K, SillyTavern drops the oldest messages on each turn, which changes the prompt right after the system block and forces a near-complete prefill every time. The extension in M7 trims in large steps instead.
-- **Early-prompt changes do the same.** A summary that updates on its own schedule, lorebook entries placed before the chat, vector storage and random macros all invalidate the cache from that point. The web UI should show where each prompt diverged.
+- **Early-prompt changes do the same.** A summary that updates on its own schedule, lorebook entries placed before the chat, vector storage and random macros all invalidate the cache from that point.
 - **Thermals.** Long sessions may throttle. Benchmarks must report sustained speed as well as the first run.
 - **Wired memory limit.** It was raised on this Mac (43 GB now, earlier all 48 GB), so an oversized allocation can freeze it. The engine checks its own budget at startup.
 

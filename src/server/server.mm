@@ -1,7 +1,6 @@
 #include "server/server.h"
 
 #include <fcntl.h>
-#include <mach-o/dyld.h>
 #include <malloc/malloc.h>
 #include <unistd.h>
 
@@ -10,7 +9,6 @@
 #include <condition_variable>
 #include <ctime>
 #include <csignal>
-#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -27,17 +25,28 @@ namespace lune {
 using nlohmann::json;
 using Clock = std::chrono::steady_clock;
 
-ServerSettings ServerSettings::load(const std::string& path) {
+ServerSettings ServerSettings::parse(const json& j) {
+    const auto need = [](bool ok, const std::string& message) { if (!ok) throw std::invalid_argument(message); };
+    need(j.is_object(), "the settings must be a JSON object");
+    const auto text = [&](const char* key, std::string& to) {
+        if (const auto x = j.find(key); x != j.end()) need(x->is_string(), std::string(key) + " must be text"), to = x->get<std::string>();
+    };
+    const auto whole = [&](const char* key, int& to, int least, int most) {
+        if (const auto x = j.find(key); x != j.end())
+            need(x->is_number_integer() && *x >= least && *x <= most, std::string(key) + " must be a whole number between " + std::to_string(least) + " and " + std::to_string(most)), to = x->get<int>();
+    };
     ServerSettings s;
-    s.file = path;
-    std::ifstream f(path);
-    if (!f) return s;
-    const auto j = json::parse(f);
-    s.weights = j.value("weights", s.weights), s.tokenizer = j.value("tokenizer", s.tokenizer), s.host = j.value("host", s.host);
-    s.port = j.value("port", s.port), s.context = j.value("context", s.context) / LUNE_CHUNK * LUNE_CHUNK;
-    s.cache_folder = j.value("cache_folder", s.cache_folder), s.cache_gb = j.value("cache_gb", s.cache_gb);
-    s.idle_minutes = j.value("idle_minutes", s.idle_minutes);
+    text("weights", s.weights), text("tokenizer", s.tokenizer), text("host", s.host), text("cache_folder", s.cache_folder);
+    whole("port", s.port, 1, 65535), whole("context", s.context, 4096, 131072), whole("idle_minutes", s.idle_minutes, 0, 1000000);
+    s.context = s.context / LUNE_CHUNK * LUNE_CHUNK;
+    if (const auto x = j.find("cache_gb"); x != j.end()) need(x->is_number() && *x >= 0 && *x <= 1000000, "cache_gb must be a number, 0 for no cache"), s.cache_gb = x->get<double>();
+    if (const char* home = std::getenv("HOME"); home && (s.cache_folder == "~" || s.cache_folder.starts_with("~/"))) s.cache_folder.replace(0, 1, home);
     return s;
+}
+
+ServerSettings ServerSettings::load(const std::string& path) {
+    std::ifstream f(path);
+    return f ? parse(json::parse(f)) : ServerSettings();
 }
 
 static std::string read_file(const std::string& path) {
@@ -68,36 +77,6 @@ static std::string dump(const json& j) { return j.dump(-1, ' ', false, json::err
 
 namespace {
 
-// Numbers for the statistics page. Written by the generating thread, read by page requests.
-class Statistics {
-public:
-    void begin(int prompt, int reused, std::vector<std::string> ignored) {
-        std::lock_guard lock(mutex_);
-        now_ = {{"phase", "prompt"}, {"prompt_tokens", prompt}, {"reused", reused}, {"done", 0}, {"tokens", 0}, {"ignored", ignored}, {"time", std::time(nullptr)}};
-    }
-    void set(const char* key, json value) {
-        std::lock_guard lock(mutex_);
-        now_[key] = std::move(value);
-    }
-    void finish(const std::string& reason) {
-        std::lock_guard lock(mutex_);
-        now_["reason"] = reason;
-        now_.erase("phase");
-        history_.push_front(now_);
-        if (history_.size() > 200) history_.pop_back();
-        now_ = nullptr;
-    }
-    json read() {
-        std::lock_guard lock(mutex_);
-        return {{"now", now_}, {"history", history_}};
-    }
-
-private:
-    std::mutex mutex_;
-    json now_;
-    std::deque<json> history_;
-};
-
 class Server {
 public:
     explicit Server(const ServerSettings& s)
@@ -114,7 +93,6 @@ public:
 
 private:
     void complete(const json& body, http::Connection& c);
-    void change_settings(const json& body, http::Connection& c);
     json properties() const {
         return {{"default_generation_settings", {{"n_ctx", settings_.context}, {"model", name()}}}, {"total_slots", 1}, {"model_path", settings_.weights},
                 {"chat_template", template_}, {"bos_token", "<bos>"}, {"eos_token", "<turn|>"}, {"build_info", "lunelight"}};
@@ -128,11 +106,6 @@ private:
     };
     void load();
     void unload();
-    void count_cache() {
-        if (!model_) return;
-        if (const KvStore* store = model_->store.get()) cache_bytes_ = store->bytes(), cached_chats_ = store->snapshots();
-        cache_open_ = model_->store != nullptr;
-    }
     static std::unique_ptr<KvStore> open_store(Engine& engine, const ServerSettings& s) {
         if (!s.has_cache()) return nullptr;
         if (!can_write_in(s.cache_folder)) {  // for example a drive that is not connected
@@ -153,31 +126,22 @@ private:
     std::atomic<int> waiting_ = 0;
     std::atomic<int64_t> changed_ = 0;  // time of the last reply that is not saved yet, 0: none
     std::atomic<int64_t> used_ = 0;     // time of the end of the last request
-    // For the statistics page, which does not wait for generating_.
-    std::atomic<const char*> state_ = "asleep";  // or "loading", "ready"
-    std::atomic<double> memory_gb_ = 0;
-    std::atomic<size_t> cache_bytes_ = 0, cached_chats_ = 0;
-    std::atomic<bool> cache_open_ = false;
-    Statistics statistics_;
+    std::atomic<bool> replying_ = false;
+    std::atomic<double> memory_gb_ = 0;  // 0: the model is not loaded
 };
 
 }  // namespace
 
 void Server::load() {
-    state_ = "loading";
     const auto start = Clock::now();
     @autoreleasepool { model_ = std::make_unique<Model>(ctx_, settings_); }
     memory_gb_ = double(model_->engine.bytes_reserved()) / 1e9;
-    count_cache();
     used_ = std::time(nullptr);
-    state_ = "ready";
     std::printf("model loaded in %.1f s, %.1f GB\n", std::chrono::duration<double>(Clock::now() - start).count(), gigabytes());
     std::fflush(stdout);
 }
 
 void Server::unload() {
-    count_cache();
-    state_ = "asleep";
     @autoreleasepool { model_.reset(); }
     memory_gb_ = 0;
     malloc_zone_pressure_relief(nullptr, 0);
@@ -193,21 +157,11 @@ static void fail(http::Connection& c, int status, const std::string& message) {
 void Server::handle(const http::Request& r, http::Connection& c) {
     const auto send = [&](const json& j) { c.reply(200, "application/json", dump(j)); };
     if (r.method == "GET") {
-        if (r.path == "/" || r.path == "/index.html") return c.reply(200, "text/html; charset=utf-8", read_file(LUNE_WEB_DIR "/index.html"));
         if (r.path == "/health" || r.path == "/v1/health") return send({{"status", "ok"}});
         if (r.path == "/v1/models" || r.path == "/models")
             return send({{"object", "list"}, {"data", {{{"id", name()}, {"object", "model"}, {"owned_by", "lunelight"}, {"meta", {{"n_ctx_train", 262144}, {"n_vocab", cfg::kVocab}}}}}}});
         if (r.path == "/props") return send(properties());
-        if (r.path == "/slots") return send(json::array({{{"id", 0}, {"n_ctx", settings_.context}, {"is_processing", !statistics_.read()["now"].is_null()}}}));
-        if (r.path == "/api/settings")
-            return send({{"context", settings_.context}, {"port", settings_.port}, {"host", settings_.host}, {"cache_gb", settings_.cache_gb}, {"idle_minutes", settings_.idle_minutes},
-                         {"cache_folder", settings_.cache_folder.empty() ? "" : std::filesystem::absolute(settings_.cache_folder).string()}});
-        if (r.path == "/api/stats") {
-            json j = statistics_.read();
-            j["engine"] = {{"context", settings_.context}, {"memory_gb", gigabytes()}, {"weights", settings_.weights}, {"cache_gb", double(cache_bytes_) / 1e9}, {"cached_chats", cached_chats_.load()}, {"state", state_.load()},
-                           {"cache_max_gb", settings_.cache_gb}, {"cache_state", cache_open_ ? "on" : settings_.has_cache() ? "failed" : "off"}};
-            return send(j);
-        }
+        if (r.path == "/slots") return send(json::array({{{"id", 0}, {"n_ctx", settings_.context}, {"is_processing", replying_.load()}}}));
     }
     if (r.method == "POST") {
         const auto header = [&](const char* key) { const auto it = r.headers.find(key); return it == r.headers.end() ? std::string() : it->second; };
@@ -228,40 +182,8 @@ void Server::handle(const http::Request& r, http::Connection& c) {
         }
         if (r.path == "/completion" || r.path == "/completions") return complete(body, c);
         if (r.path == "/props") return send({{"success", true}});
-        if (r.path == "/api/settings") return change_settings(body, c);
     }
     fail(c, 404, "no such address: " + r.method + " " + r.path);
-}
-
-// Stores the settings, then replaces this process with a new one that uses them. A running reply finishes first.
-void Server::change_settings(const json& body, http::Connection& c) {
-    json stored;
-    if (std::ifstream f(settings_.file); f) stored = json::parse(f);
-    try {
-        stored = merge_settings(stored, body);
-    } catch (const std::invalid_argument& e) {
-        return fail(c, 400, e.what());
-    }
-    if (const std::string folder = body.contains("cache_folder") ? stored["cache_folder"].get<std::string>() : ""; !folder.empty() && stored.value("cache_gb", 1.0) > 0 && !can_write_in(folder))
-        return fail(c, 400, "Lunelight cannot write to the cache folder " + folder);
-    const std::string partial = settings_.file + ".partial";
-    {
-        std::ofstream f(partial);
-        f << stored.dump(2) << "\n";
-        if (!f.flush()) return fail(c, 500, "cannot write " + settings_.file);
-    }
-    std::filesystem::rename(partial, settings_.file);
-    c.reply(200, "application/json", R"({"restarting": true})");
-    std::lock_guard lock(generating_);
-    if (model_) model_->generator.save();
-    char program[4096];
-    uint32_t size = sizeof program;
-    if (_NSGetExecutablePath(program, &size)) return;
-    std::puts("restarting with new settings");
-    std::fflush(stdout);
-    char* const arguments[] = {program, settings_.file.data(), nullptr};
-    execv(program, arguments);
-    std::perror("cannot restart");
 }
 
 void Server::complete(const json& body, http::Connection& c) {
@@ -287,22 +209,15 @@ void Server::complete(const json& body, http::Connection& c) {
     if (request.stream && !c.start_events()) return;
     struct Finally {  // the idle time counts from the end of the request
         Server& s;
-        ~Finally() { s.count_cache(), s.used_ = std::time(nullptr); }
+        ~Finally() { s.replying_ = false, s.used_ = std::time(nullptr); }
     } finally{*this};
     if (!model_) load();
     Generator& generator = model_->generator;
-    statistics_.begin(int(prompt.size()), 0, request.ignored);
+    replying_ = true;
     generator.stats = {};
-    const int reused = generator.start(prompt, request.sampling, request.seed, [&](int done, int total) {
-        statistics_.set("done", done);
-        statistics_.set("reused", int(prompt.size()) - 1 - total);
-        return c.alive() && !server_stopping;
-    });
+    const int reused = generator.start(prompt, request.sampling, request.seed, [&](int, int) { return c.alive() && !server_stopping; });
     const auto& s = generator.stats;
-    if (reused < 0) return statistics_.finish("stopped");
-    statistics_.set("reused", reused);
-    statistics_.set("prompt_ms", s.prefill_ms);
-    statistics_.set("phase", "reply");
+    if (reused < 0) return;
 
     StopFinder stop(request.stop);
     Detokenizer text(tokenizer_);
@@ -333,10 +248,6 @@ void Server::complete(const json& body, http::Connection& c) {
         if (count >= limit && reason.empty()) reason = "limit";
         if (!reason.empty()) part += stop.push(text.flush()) + stop.flush();
         if (!show(part) || !c.alive() || server_stopping) reason = "stopped";
-        statistics_.set("tokens", count);
-        statistics_.set("tokens_per_second", timings()["predicted_per_second"]);
-        statistics_.set("per_round", double(s.tokens) / s.rounds);
-        statistics_.set("round_ms", s.wall_ms / s.rounds);
     }
     const json last = {{"index", 0}, {"content", request.stream ? "" : reply}, {"stop", true}, {"stop_type", reason == "stopped" ? "none" : reason}, {"stopping_word", stop.found()},
                        {"model", name()}, {"tokens_predicted", count}, {"tokens_evaluated", prompt.size()}, {"tokens_cached", reused}, {"truncated", false}, {"timings", timings()}};
@@ -348,7 +259,6 @@ void Server::complete(const json& body, http::Connection& c) {
     for (const auto& x : request.ignored) std::printf(" %s", x.c_str());
     std::puts("");
     std::fflush(stdout);
-    statistics_.finish(reason);
     changed_ = std::time(nullptr);
 }
 
@@ -364,7 +274,6 @@ void Server::watch_idle() {
         if (unsaved()) {
             changed_ = 0;
             @autoreleasepool { model_->generator.save([this] { return waiting_ > 0; }); }  // without the pool, this thread would keep the KV buffers
-            count_cache();
             if (waiting_ > 0) changed_ = std::time(nullptr);
         }
         if (idle() && !changed_ && waiting_ == 0) unload();
@@ -378,7 +287,7 @@ int run_server(const ServerSettings& settings) {
     std::fflush(stdout);
     Server server(settings);
     server_to_save = &server;
-    std::printf("%.1f GB reserved. SillyTavern: API type llama.cpp, address http://%s:%d . The same address shows statistics in a browser.\n", server.gigabytes(), settings.host.c_str(), settings.port);
+    std::printf("%.1f GB reserved. SillyTavern: API type llama.cpp, address http://%s:%d\n", server.gigabytes(), settings.host.c_str(), settings.port);
     std::fflush(stdout);
     std::thread([&server] { server.watch_idle(); }).detach();
     // Ctrl-C and a normal quit save the chat first.

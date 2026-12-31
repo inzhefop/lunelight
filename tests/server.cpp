@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "server/request.h"
+#include "server/server.h"
 #include "test.h"
 
 using namespace lune;
@@ -37,20 +38,18 @@ TEST(request_reads_llama_cpp_fields) {
     CHECK(CompletionRequest::parse({{"prompt", "x"}, {"dry_multiplier", 1}, {"samplers", {"min_p"}}}).sampling.dry_multiplier == 0);
 }
 
-TEST(settings_are_checked_before_they_are_stored) {
+TEST(settings_are_checked) {
     using nlohmann::json;
-    const auto rejects = [](const json& changes) {
-        try { merge_settings(json::object(), changes); } catch (const std::invalid_argument&) { return true; }
+    const auto rejects = [](const json& j) {
+        try { ServerSettings::parse(j); } catch (const std::exception&) { return true; }
         return false;
     };
-    const json j = merge_settings({{"weights", "a.bin"}, {"port", 8080}}, {{"context", 33000}, {"weights", "/etc/passwd"}, {"cache_gb", 20}});
-    CHECK(j["context"] == 32768 && j["weights"] == "a.bin" && j["port"] == 8080 && j["cache_gb"] == 20);
-    CHECK(rejects({{"context", 100}}) && rejects({{"context", "x"}}) && rejects({{"port", 80}}) && rejects({{"host", "evil"}}));
-    CHECK(merge_settings(json::object(), {{"idle_minutes", 0}})["idle_minutes"] == 0 && rejects({{"idle_minutes", -1}}) && rejects({{"idle_minutes", 2.5}}));
-    CHECK(merge_settings({{"cache_gb", 20}}, {{"cache_gb", 0}})["cache_gb"] == 0 && rejects({{"cache_gb", 0.5}}) && rejects({{"cache_gb", -1}}) && rejects({{"cache_gb", 2001}}));
-    const auto folder = [](const char* text) { return merge_settings(json::object(), {{"cache_folder", text}})["cache_folder"].get<std::string>(); };
-    CHECK(folder(" /Volumes/My Disk/cache\n") == "/Volumes/My Disk/cache" && folder("~/cache") == std::string(std::getenv("HOME")) + "/cache" && folder(" ").empty());
-    CHECK(rejects({{"cache_folder", "cache"}}) && rejects({{"cache_folder", 5}}) && rejects({{"cache_folder", nullptr}}));
+    const ServerSettings s = ServerSettings::parse({{"context", 33000}, {"weights", "a.bin"}, {"cache_gb", 0.5}, {"cache_folder", "~/cache"}});
+    CHECK(s.context == 32960 && s.weights == "a.bin" && s.port == 8765 && s.has_cache() && s.cache_folder == std::string(std::getenv("HOME")) + "/cache");
+    CHECK(!ServerSettings::parse({{"cache_gb", 0}}).has_cache() && !ServerSettings::parse({{"cache_folder", ""}}).has_cache() && ServerSettings::parse(json::object()).has_cache());
+    CHECK(rejects({{"context", 100}}) && rejects({{"context", "x"}}) && rejects({{"port", 0}}) && rejects({{"port", 70000}}) && rejects({{"host", 5}}));
+    CHECK(rejects({{"cache_gb", -1}}) && rejects({{"cache_gb", "24"}}) && rejects({{"cache_folder", nullptr}}) && rejects(json::array()));
+    CHECK(ServerSettings::parse({{"idle_minutes", 0}}).idle_minutes == 0 && rejects({{"idle_minutes", -1}}) && rejects({{"idle_minutes", 2.5}}));
 }
 
 TEST(other_web_pages_cannot_send_requests) {

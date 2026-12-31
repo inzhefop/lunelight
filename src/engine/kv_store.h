@@ -1,5 +1,4 @@
 #pragma once
-#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -33,9 +32,6 @@ public:
     // stop() is polled between parts; returning true abandons the save.
     bool save(std::span<const int32_t> tokens, int sliding_from, const std::function<bool()>& stop = nullptr);
 
-    size_t bytes() const { return bytes_; }
-    size_t snapshots() const { return count_; }
-
 private:
     struct Entry {
         std::string file;
@@ -55,7 +51,7 @@ private:
     std::string folder_;
     uint64_t identity_;
     size_t max_bytes_;
-    std::atomic<size_t> bytes_ = 0, count_ = 0;  // read by the statistics page
+    size_t bytes_ = 0;
     std::vector<Entry> entries_;
 };
 

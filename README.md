@@ -27,7 +27,6 @@ llama.cpp used Q5_K_M (21.9 GB). Lunelight used its default weights (20.5 GB wit
 - **64K context.** Longer chats work with the included SillyTavern extension, which summarizes and drops old messages in large blocks.
 - **Prompt cache on the SSD.** A 60K chat continues 2.3 s after a restart instead of after more than two minutes.
 - **Samplers:** temperature, min-p, top-p, top-k, typical-p, penalties, DRY and logit bias.
-- **Web page** with statistics and settings.
 - **Frees its memory when idle** (24 GB down to 45 MB after 10 minutes) and loads again in about 2 seconds.
 
 Not supported: images, grammars and JSON schemas, XTC, Mirostat, and several requests at the same time.
@@ -80,7 +79,7 @@ python3 scripts/guard.py run ./build/release/lune-calibrate write models/lunelig
 ./start.sh
 ```
 
-Statistics and settings are at <http://127.0.0.1:8765>. Stop the server with Ctrl+C.
+The terminal shows the speed of every reply and how much of the prompt was reused. Stop the server with Ctrl+C.
 
 Afterwards you can delete `models/lunelight/teacher.bin` and the `.safetensors` files. Keep `chat_template.jinja` in the model's folder, because the server reads it.
 
@@ -108,13 +107,21 @@ Tested with SillyTavern 1.20.2 in one-on-one chats, not in group chats.
 
 ## Settings
 
-Change them on the web page or in `lunelight.json` in the repository's folder. All fields are optional.
+They are in `lunelight.json` in the repository's folder. The file and all its fields are optional. Restart the server after a change.
+
+```json
+{
+  "context": 65536,
+  "cache_folder": "~/lunelight-cache",
+  "cache_gb": 24
+}
+```
 
 | Field | Default | |
 |---|---|---|
 | `weights` | `models/lunelight/lunelight.bin` | |
 | `context` | 65536 | Tokens. More needs more memory: 128K takes about 2 GB extra |
-| `host`, `port` | `127.0.0.1`, 8765 | |
+| `host`, `port` | `127.0.0.1`, 8765 | The host `0.0.0.0` lets other devices in your network connect |
 | `cache_folder`, `cache_gb` | `cache`, 60 | Prompt cache on the SSD. 0 GB turns it off; the files already in the folder stay there |
 | `idle_minutes` | 10 | Frees the memory after this time without a request. 0: never |
 

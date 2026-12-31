@@ -96,41 +96,6 @@ CompletionRequest CompletionRequest::parse(const json& body) {
     return r;
 }
 
-nlohmann::json merge_settings(nlohmann::json stored, const nlohmann::json& changes) {
-    const auto need = [](bool ok, const char* message) { if (!ok) throw std::invalid_argument(message); };
-    if (!stored.is_object()) stored = nlohmann::json::object();
-    if (const auto x = changes.find("context"); x != changes.end()) {
-        need(x->is_number_integer() && *x >= 4096 && *x <= 131072, "The context must be between 4096 and 131072 tokens.");
-        stored["context"] = x->get<int>() / 1024 * 1024;
-    }
-    if (const auto x = changes.find("port"); x != changes.end()) {
-        need(x->is_number_integer() && *x >= 1024 && *x <= 65535, "The port must be between 1024 and 65535.");
-        stored["port"] = *x;
-    }
-    if (const auto x = changes.find("cache_gb"); x != changes.end()) {
-        need(x->is_number() && (*x == 0 || (*x >= 1 && *x <= 2000)), "The SSD cache must be between 1 and 2000 GB, or 0 for no cache.");
-        stored["cache_gb"] = *x;
-    }
-    if (const auto x = changes.find("idle_minutes"); x != changes.end()) {
-        need(x->is_number_integer() && *x >= 0 && *x <= 1440, "The idle time must be between 0 and 1440 minutes.");
-        stored["idle_minutes"] = *x;
-    }
-    if (const auto x = changes.find("cache_folder"); x != changes.end()) {
-        need(x->is_string(), "The cache folder must be text.");
-        std::string folder = x->get<std::string>();
-        folder.erase(0, folder.find_first_not_of(" \t\r\n"));
-        folder.erase(folder.find_last_not_of(" \t\r\n") + 1);
-        if (const char* home = std::getenv("HOME"); home && (folder == "~" || folder.starts_with("~/"))) folder.replace(0, 1, home);
-        need(folder.empty() || folder[0] == '/', "The cache folder must be a full path that starts with / or ~/.");
-        stored["cache_folder"] = folder;
-    }
-    if (const auto x = changes.find("host"); x != changes.end()) {
-        need(*x == "127.0.0.1" || *x == "0.0.0.0", "The address must be 127.0.0.1 or 0.0.0.0.");
-        stored["host"] = *x;
-    }
-    return stored;
-}
-
 bool same_site(const std::string& origin, const std::string& host) {
     const std::string name = host.substr(0, host.rfind(':'));
     // A name instead of an address could be another site's name that was pointed at this computer.

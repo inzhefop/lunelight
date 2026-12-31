@@ -42,7 +42,7 @@ add_library(lune STATIC src/metal/context.mm src/text/tokenizer.cpp
   src/server/http.cpp src/server/request.cpp src/server/server.mm)
 target_include_directories(lune PUBLIC src)
 target_include_directories(lune SYSTEM PUBLIC vendor)
-target_compile_definitions(lune PRIVATE LUNE_METALLIB_PATH="${METALLIB}" LUNE_WEB_DIR="${CMAKE_SOURCE_DIR}/web" ACCELERATE_NEW_LAPACK)
+target_compile_definitions(lune PRIVATE LUNE_METALLIB_PATH="${METALLIB}" ACCELERATE_NEW_LAPACK)
 target_link_libraries(lune PUBLIC "-framework Foundation" "-framework Metal" "-framework Accelerate")
 add_dependencies(lune shaders)
 

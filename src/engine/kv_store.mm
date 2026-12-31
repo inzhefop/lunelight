@@ -241,8 +241,7 @@ void KvStore::evict() {
         for (const Entry& e : entries_)
             for (const uint64_t name : block_names(e.tokens)) used.insert(block_path(name));
         for (const auto& f : fs::directory_iterator(folder_))
-            if (is_own(f.path()) && f.path().extension() == ".block" && !used.contains(f.path().string())) bytes_ -= std::min(bytes_.load(), size_t(f.file_size())), fs::remove(f.path());
-        count_ = entries_.size();
+            if (is_own(f.path()) && f.path().extension() == ".block" && !used.contains(f.path().string())) bytes_ -= std::min(bytes_, size_t(f.file_size())), fs::remove(f.path());
         if (bytes_ <= max_bytes_ || entries_.empty()) return;
         drop(size_t(std::min_element(entries_.begin(), entries_.end(), [](const Entry& a, const Entry& b) { return a.used < b.used; }) - entries_.begin()));
     }
