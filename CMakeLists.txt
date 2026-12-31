@@ -39,7 +39,7 @@ add_custom_target(shaders ALL DEPENDS ${METALLIB})
 # --- Engine library ---
 add_library(lune STATIC src/metal/context.mm src/text/tokenizer.cpp
   src/model/safetensors.cpp src/model/quant.cpp src/model/source.cpp src/model/layout.cpp src/model/calibrate.cpp src/model/weights.cpp src/model/reference.mm src/engine/engine.mm src/engine/generator.mm src/engine/kv_store.mm src/sample/sampler.cpp src/sample/speculate.cpp
-  src/server/http.cpp src/server/request.cpp src/server/server.mm)
+  src/server/console.cpp src/server/http.cpp src/server/request.cpp src/server/server.mm)
 target_include_directories(lune PUBLIC src)
 target_include_directories(lune SYSTEM PUBLIC vendor)
 target_compile_definitions(lune PRIVATE LUNE_METALLIB_PATH="${METALLIB}" ACCELERATE_NEW_LAPACK)

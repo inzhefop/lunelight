@@ -36,5 +36,4 @@ if [ ! -x build/release/lunelight ] || [ ! -f build/release/lunelight.metallib ]
     cmake --build --preset release
 fi
 
-echo "Starting Lunelight. API URL for SillyTavern: http://127.0.0.1:$port"
 exec ./build/release/lunelight "$settings"

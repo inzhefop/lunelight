@@ -10,12 +10,14 @@
 #include <ctime>
 #include <csignal>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <mutex>
 #include <sstream>
 #include <thread>
 
 #include "engine/generator.h"
+#include "server/console.h"
 #include "server/http.h"
 #include "server/request.h"
 #include "text/tokenizer.h"
@@ -72,6 +74,13 @@ static bool can_write_in(const std::string& folder) {
 
 static std::atomic<bool> server_stopping = false;
 
+static std::string minutes(int n) { return std::to_string(n) + (n == 1 ? " minute" : " minutes"); }
+
+static Console& console() {
+    static Console c;
+    return c;
+}
+
 // JSON text, with broken UTF-8 replaced instead of thrown.
 static std::string dump(const json& j) { return j.dump(-1, ' ', false, json::error_handler_t::replace); }
 
@@ -90,6 +99,8 @@ public:
         if (model_) model_->generator.save();
     }
     double gigabytes() const { return memory_gb_; }
+    double load_seconds() const { return load_seconds_; }
+    bool has_store() const { return model_ && model_->store; }
 
 private:
     void complete(const json& body, http::Connection& c);
@@ -109,7 +120,7 @@ private:
     static std::unique_ptr<KvStore> open_store(Engine& engine, const ServerSettings& s) {
         if (!s.has_cache()) return nullptr;
         if (!can_write_in(s.cache_folder)) {  // for example a drive that is not connected
-            std::fprintf(stderr, "cannot use the cache folder %s, running without a cache\n", s.cache_folder.c_str());
+            console().error("cannot use the cache folder " + s.cache_folder + ", running without a cache");
             return nullptr;
         }
         const auto time = std::filesystem::last_write_time(s.weights).time_since_epoch();
@@ -128,29 +139,29 @@ private:
     std::atomic<int64_t> used_ = 0;     // time of the end of the last request
     std::atomic<bool> replying_ = false;
     std::atomic<double> memory_gb_ = 0;  // 0: the model is not loaded
+    double load_seconds_ = 0;
 };
 
 }  // namespace
 
 void Server::load() {
+    console().status("Loading the model", true);
     const auto start = Clock::now();
     @autoreleasepool { model_ = std::make_unique<Model>(ctx_, settings_); }
     memory_gb_ = double(model_->engine.bytes_reserved()) / 1e9;
     used_ = std::time(nullptr);
-    std::printf("model loaded in %.1f s, %.1f GB\n", std::chrono::duration<double>(Clock::now() - start).count(), gigabytes());
-    std::fflush(stdout);
+    load_seconds_ = std::chrono::duration<double>(Clock::now() - start).count();
 }
 
 void Server::unload() {
     @autoreleasepool { model_.reset(); }
     memory_gb_ = 0;
     malloc_zone_pressure_relief(nullptr, 0);
-    std::printf("no request for %d minutes, memory freed\n", settings_.idle_minutes);
-    std::fflush(stdout);
+    console().note("no request for " + minutes(settings_.idle_minutes) + ", memory freed");
 }
 
 static void fail(http::Connection& c, int status, const std::string& message) {
-    std::fprintf(stderr, "error %d: %s\n", status, message.c_str());
+    console().error(std::to_string(status) + ": " + message);
     c.reply(status, "application/json", dump({{"error", {{"code", status}, {"message", message}, {"type", "invalid_request_error"}}}}));
 }
 
@@ -211,13 +222,19 @@ void Server::complete(const json& body, http::Connection& c) {
         Server& s;
         ~Finally() { s.replying_ = false, s.used_ = std::time(nullptr); }
     } finally{*this};
-    if (!model_) load();
+    if (!model_) load(), console().note(std::format("model loaded in {:.1f} s", load_seconds_));
     Generator& generator = model_->generator;
     replying_ = true;
     generator.stats = {};
-    const int reused = generator.start(prompt, request.sampling, request.seed, [&](int, int) { return c.alive() && !server_stopping; });
+    const int reused = generator.start(prompt, request.sampling, request.seed, [&](int done, int total) {
+        const int filled = 24 * done / std::max(total, 1);
+        std::string bar;
+        for (int i = 0; i < 24; ++i) bar += i < filled ? "█" : "░";
+        console().status(std::format("Reading the prompt  {}  {} of {} tokens", console().accent(bar), thousands(done), thousands(total)));
+        return c.alive() && !server_stopping;
+    });
     const auto& s = generator.stats;
-    if (reused < 0) return;
+    if (reused < 0) return console().reply({.prompt = prompt.size(), .end = "cancelled"});
 
     StopFinder stop(request.stop);
     Detokenizer text(tokenizer_);
@@ -248,17 +265,19 @@ void Server::complete(const json& body, http::Connection& c) {
         if (count >= limit && reason.empty()) reason = "limit";
         if (!reason.empty()) part += stop.push(text.flush()) + stop.flush();
         if (!show(part) || !c.alive() || server_stopping) reason = "stopped";
+        console().status(std::format("Writing  {} tokens, {:.1f} tokens/s", thousands(count), count / std::max(std::chrono::duration<double>(Clock::now() - first).count(), 1e-6)));
     }
     const json last = {{"index", 0}, {"content", request.stream ? "" : reply}, {"stop", true}, {"stop_type", reason == "stopped" ? "none" : reason}, {"stopping_word", stop.found()},
                        {"model", name()}, {"tokens_predicted", count}, {"tokens_evaluated", prompt.size()}, {"tokens_cached", reused}, {"truncated", false}, {"timings", timings()}};
     if (request.stream) c.event(dump(last));
     else c.reply(200, "application/json", dump(last));
-    const json t = timings();
-    std::printf("prompt %zu tokens (%d reused, %.1f s), reply %d tokens at %.1f tok/s, %.2f per round, end: %s%s", prompt.size(), reused, s.prefill_ms / 1e3, count,
-                t["predicted_per_second"].get<double>(), double(s.tokens) / s.rounds, reason.c_str(), request.ignored.empty() ? "" : ", not supported:");
-    for (const auto& x : request.ignored) std::printf(" %s", x.c_str());
-    std::puts("");
-    std::fflush(stdout);
+    const std::string end = reason == "eos" ? "finished" : reason == "limit" ? "length limit" : reason == "word" ? "stop text" : "cancelled";
+    console().reply({prompt.size(), reused, s.prefill_ms / 1e3, count, timings()["predicted_per_second"], double(s.tokens) / s.rounds, end});
+    if (!request.ignored.empty()) {
+        std::string names;
+        for (const auto& x : request.ignored) names += " " + x;
+        console().note("not supported:" + names);
+    }
     changed_ = std::time(nullptr);
 }
 
@@ -283,12 +302,20 @@ void Server::watch_idle() {
 static Server* server_to_save = nullptr;
 
 int run_server(const ServerSettings& settings) {
-    std::printf("loading %s\n", settings.weights.c_str());
-    std::fflush(stdout);
+    Console& out = console();
+    out.banner();
     Server server(settings);
     server_to_save = &server;
-    std::printf("%.1f GB reserved. SillyTavern: API type llama.cpp, address http://%s:%d\n", server.gigabytes(), settings.host.c_str(), settings.port);
-    std::fflush(stdout);
+    const auto row = [&](const char* name, const std::string& value, const std::string& more = "") { out.line(out.soft(std::format("{:<11}", name)) + value + (more.empty() ? "" : "  " + out.soft(more))); };
+    const bool local = settings.host != "0.0.0.0";
+    row("Address", out.accent(std::format("http://{}:{}", local ? settings.host : "127.0.0.1", settings.port)), local ? "" : "open to your local network");
+    row("Model", std::filesystem::path(settings.weights).filename().string(), std::format("{:.1f} GB, loaded in {:.1f} s", server.gigabytes(), server.load_seconds()));
+    row("Context", thousands(settings.context) + " tokens");
+    if (server.has_store()) row("Cache", settings.cache_folder, std::format("up to {} GB", settings.cache_gb));
+    else row("Cache", settings.has_cache() ? "not available" : "off");
+    row("When idle", settings.idle_minutes ? "frees the memory after " + minutes(settings.idle_minutes) : "keeps the model in memory");
+    out.line();
+    out.line(out.soft("In SillyTavern: Text Completion, API type llama.cpp. Stop with Ctrl+C."));
     std::thread([&server] { server.watch_idle(); }).detach();
     // Ctrl-C and a normal quit save the chat first.
     static dispatch_source_t sources[2];
@@ -298,13 +325,15 @@ int run_server(const ServerSettings& settings) {
         sources[i] = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, uintptr_t(signals[i]), 0, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0));
         dispatch_source_set_event_handler(sources[i], ^{
             server_stopping = true;
+            console().status("Saving the chat", true);
             server_to_save->save_now();
+            console().line("Stopped.");
             std::_Exit(0);
         });
         dispatch_resume(sources[i]);
     }
     if (!http::serve(settings.host, settings.port, [&](const http::Request& r, http::Connection& c) { @autoreleasepool { server.handle(r, c); } }))
-        return std::fprintf(stderr, "cannot open %s:%d, is another server running?\n", settings.host.c_str(), settings.port), 1;
+        return console().error(std::format("cannot open {}:{}, is another server running?", settings.host, settings.port)), 1;
     return 0;
 }
 
