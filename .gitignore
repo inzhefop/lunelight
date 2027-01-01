@@ -8,5 +8,4 @@ third_party/
 .DS_Store
 .cache/
 __pycache__/
-/cache/
 /lunelight.json

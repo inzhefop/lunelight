@@ -83,7 +83,7 @@ Decided with the user:
 - Custom mixed quant averaging about 5 bits, tuned by KL divergence against bf16.
 - 64K context, everything preallocated at startup.
 - Text only (skip `model.vision_tower.*` and `model.embed_vision.*`). Grammar / JSON schema, parallel swipes and XTC are out of scope. DRY was added later, against repeated phrases.
-- SSD prompt cache. No web UI: there was one, and the user had it removed. Settings are only in `lunelight.json`, statistics only in the terminal.
+- Nothing is written to the SSD while the server runs, and there is no web UI: there were an SSD prompt cache and a web page, and the user had both removed (the cache because of the wear). Settings are only in `lunelight.json`, statistics only in the terminal.
 - A small SillyTavern extension that trims old messages in large blocks and refreshes the chat summary at the same moment, so both prompt changes cost one re-prefill. Chats are expected to exceed 64K.
 
 ## Model facts that are easy to get wrong
@@ -111,8 +111,8 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 ## Architecture
 
 - `src/engine/engine.mm` with `kernels/engine.metal`: the target and the drafter as `Block`s that share kernels and buffers. `Engine::round` encodes a whole round in one command buffer: draft steps, then one target pass over the draft tree.
-- `src/engine/generator.mm`: text, KV reuse and acceptance. `src/sample/`: the sampler chain and the exact acceptance rule (`accept_draft`).
-- `src/engine/kv_store.mm`: the SSD prompt cache. The user can choose any folder for it, so it only touches files with its own names. `src/server/`: HTTP, llama.cpp's API and the settings, which `ServerSettings::parse` checks at startup. All terminal output of the server goes through `src/server/console.cpp`, because a status line may have to be erased first.
+- `src/engine/generator.mm`: text, KV reuse and acceptance. `Generator::park` copies the current chat's KV out of the engine before the idle server frees it, and `unpark` puts it into the next one. `src/sample/`: the sampler chain and the exact acceptance rule (`accept_draft`).
+- `src/server/`: HTTP, llama.cpp's API and the settings, which `ServerSettings::parse` checks at startup. All terminal output of the server goes through `src/server/console.cpp`, because a status line may have to be erased first.
 - `extension/` is the SillyTavern extension. It is plain JavaScript and only talks to SillyTavern's own functions.
 - `sillytavern/` has the settings to import into SillyTavern, with and without thinking. They follow the model author's templates. `docs/guide/build.py` builds `docs/lunelight-sillytavern.pdf` from them, `docs/summary/build.py` the project summary.
 - `src/model/quant.h` defines the weight format, `src/model/calibrate.cpp` the calibrated rounding, `src/model/source.cpp` the renaming and reordering of the published weights.
@@ -134,9 +134,9 @@ Verified against the published weights and the `transformers` source (`gemma4`, 
 - **Decode is bandwidth-bound.** Every pass reads all weights once. Measured GPU read bandwidth is ~593 GB/s when the 32 lanes of a simdgroup read adjacent 16-byte vectors, but only 380-450 GB/s when each thread walks its own contiguous block. Weight layout and kernel access pattern must follow the first form.
 - **Verification has a free width of 16 rows.** With our kernels a pass over 1 to 16 rows costs the same (measured), because an accelerator tile is 16 rows high. The draft tree therefore has 16 nodes (`LUNE_NODES`).
 - **Speculation must be exact under sampling.** Accept or reject against the target's post-sampler distribution and resample from the residual on rejection. Apply the same sampler chain to the drafter. Greedy-match acceptance is a bug here, not a simplification.
-- **Sliding KV cannot be rewound past its ring.** SillyTavern edits the prompt near the end on most turns (author's note, lorebook, swipes), so rings are larger than 1024 and full sliding-state snapshots are taken at turn boundaries. Global KV is append-only and can be truncated freely. The SSD cache mirrors this: a shared append-only global log plus sliding snapshots.
+- **Sliding KV cannot be rewound past its ring.** SillyTavern edits the prompt near the end on most turns (author's note, lorebook, swipes), so the rings have 4096 cells: an edit up to 3072 tokens back costs only what follows it, an earlier one a full prefill. After an idle unload it is 1536 tokens, because `park` keeps only the newest 2560 sliding slots. Global KV is append-only and can be truncated freely.
 - **Long context changes the balance.** At 60K, llama.cpp's draft round costs 2.8x a plain step and speculation becomes a net loss. Benchmark every decode change at 60K as well as 2K.
-- **No allocation after startup**, except that the server frees the whole model after `idle_minutes` without a request (default 10, 0: never) and loads it again for the next one. All weights, KV, scratch and I/O staging are reserved up front. `maxBufferLength` is 30.15 GB, so weights may need more than one buffer. Enforce the budget in our own code, because Metal will not protect the system from overcommit: `iogpu.wired_limit_mb` is raised on this machine (43008, earlier 49152, which is all of RAM).
+- **No allocation after startup**, except that the server frees the whole model after `idle_minutes` without a request (default 10, 0: never) and loads it again for the next one. In between it keeps the KV of the current chat in ordinary memory, up to 2.8 GB at 64K. All weights, KV, scratch and I/O staging are reserved up front. `maxBufferLength` is 30.15 GB, so weights may need more than one buffer. Enforce the budget in our own code, because Metal will not protect the system from overcommit: `iogpu.wired_limit_mb` is raised on this machine (43008, earlier 49152, which is all of RAM).
 - **Wiring nearly all RAM panics the kernel** ("watchdog timeout: no checkins from watchdogd"). It happened twice when an MLX script wired 47 GB. Any script that puts a large model on the GPU must cap its own memory and call `guard.start()` from `scripts/guard.py`.
 - **Quality checks need layer streaming.** The bf16 model is 61 GB and does not fit in RAM. Reference logits are computed by streaming layers from SSD over a batch of sequences.
 

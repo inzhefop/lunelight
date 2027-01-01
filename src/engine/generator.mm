@@ -2,12 +2,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 
 namespace lune {
 
 static double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
-Generator::Generator(Engine& engine, KvStore* store) : engine_(engine), store_(store), common_(size_t(cfg::kVocab)) {
+Generator::Generator(Engine& engine) : engine_(engine), common_(size_t(cfg::kVocab)) {
     for (const int32_t t : engine.draft_tokens().first(size_t(engine.draft_common()))) common_[size_t(t)] = true;
 }
 
@@ -31,26 +32,12 @@ bool Generator::english() const {
 bool Generator::prefill(const Progress& progress) {
     const double begin = now_ms();
     const int n = int(text_.size()) - 1;
-    stats.load_ms = 0;
     int same = 0;
     while (same < std::min(n, int(cached_.size())) && cached_[size_t(same)] == text_[size_t(same)]) ++same;
     // A pending KV move leaves the accepted rows of the last round out of place. They are the last ones, so compute them again.
     same = std::min(same, settled());
     same = std::max(std::min(same, n - 1), 0);  // the hidden state of the last row is needed
-    const int common = same;                    // still right in the global layers
     if (std::max(0, same - cfg::kWindow) < sliding_from_) same = 0;
-    if (store_) {
-        // Reading from SSD takes about as long as computing 500 tokens.
-        const auto match = store_->find(std::span(text_).first(size_t(n)));
-        const bool better = match.length > same + 1024;
-        if (settled() - (better ? common : same) > 2048) save();  // this text is about to be overwritten
-        if (better) {
-            const auto again = store_->find(std::span(text_).first(size_t(n)));  // saving may have moved entries
-            if (again.length > same && store_->load(again, common, sliding_from_)) same = std::min(again.length, n - 1);
-            else same = 0;
-            stats.load_ms = now_ms() - begin;
-        }
-    }
     cached_.resize(size_t(same));
     if (same == 0) sliding_from_ = 0;
     stats.prefilled = n - same;
@@ -78,8 +65,40 @@ bool Generator::prefill(const Progress& progress) {
     return true;
 }
 
-void Generator::save(const std::function<bool()>& stop) {
-    if (store_ && settled() > 1024) store_->save(std::span(cached_).first(size_t(settled())), sliding_from_, stop);
+static constexpr int kParkedSliding = 2560;  // sliding slots to keep: the text can be continued up to 1536 tokens before its end
+
+// Calls f(memory, bytes) for the KV of slots [0, count) of the global and [first, count) of the sliding layers, always in the same order.
+template <class F>
+static void each_kv_part(const Engine& engine, int first, int count, F&& f) {
+    for (int layer = 0; layer < cfg::kLayers; ++layer)
+        for (int part = 0; part < Engine::kKvParts; ++part) {
+            const Engine::KvView kv = engine.kv(layer, part);
+            for (int head = 0; head < kv.heads; ++head)
+                for (int slot = cfg::is_global(layer) ? 0 : first; slot < count;) {  // a ring may wrap
+                    const int cell = slot % kv.cells, n = std::min(count - slot, kv.cells - cell);
+                    f(kv.data + (size_t(head) * size_t(kv.cells) + size_t(cell)) * kv.cell_bytes, size_t(n) * kv.cell_bytes);
+                    slot += n;
+                }
+        }
+}
+
+ParkedChat Generator::park() const {
+    const int n = settled(), first = std::max(sliding_from_, n - kParkedSliding);
+    if (n <= 1024 || (first > 0 && n - first <= cfg::kWindow)) return {};
+    ParkedChat chat{{cached_.begin(), cached_.begin() + n}, first, 0, nullptr};
+    each_kv_part(engine_, first, n, [&](const std::byte*, size_t bytes) { chat.bytes += bytes; });
+    chat.kv = std::make_unique_for_overwrite<std::byte[]>(chat.bytes);
+    std::byte* to = chat.kv.get();
+    each_kv_part(engine_, first, n, [&](const std::byte* from, size_t bytes) { std::memcpy(to, from, bytes), to += bytes; });
+    return chat;
+}
+
+void Generator::unpark(const ParkedChat& chat) {
+    if (chat.tokens.empty()) return;
+    const std::byte* from = chat.kv.get();
+    each_kv_part(engine_, chat.first, int(chat.tokens.size()), [&](std::byte* to, size_t bytes) { std::memcpy(to, from, bytes), from += bytes; });
+    cached_ = chat.tokens;
+    sliding_from_ = chat.first;
 }
 
 static void dump(std::FILE* f, int depth, const Distribution& p, const DraftChoice& q) {

@@ -1,5 +1,4 @@
 #include <cmath>
-#include <cstdlib>
 #include <stdexcept>
 
 #include "server/request.h"
@@ -44,11 +43,10 @@ TEST(settings_are_checked) {
         try { ServerSettings::parse(j); } catch (const std::exception&) { return true; }
         return false;
     };
-    const ServerSettings s = ServerSettings::parse({{"context", 33000}, {"weights", "a.bin"}, {"cache_gb", 0.5}, {"cache_folder", "~/cache"}});
-    CHECK(s.context == 32960 && s.weights == "a.bin" && s.port == 8765 && s.has_cache() && s.cache_folder == std::string(std::getenv("HOME")) + "/cache");
-    CHECK(!ServerSettings::parse({{"cache_gb", 0}}).has_cache() && !ServerSettings::parse({{"cache_folder", ""}}).has_cache() && ServerSettings::parse(json::object()).has_cache());
+    const ServerSettings s = ServerSettings::parse({{"context", 33000}, {"weights", "a.bin"}});
+    CHECK(s.context == 32960 && s.weights == "a.bin" && s.port == 8765);
     CHECK(rejects({{"context", 100}}) && rejects({{"context", "x"}}) && rejects({{"port", 0}}) && rejects({{"port", 70000}}) && rejects({{"host", 5}}));
-    CHECK(rejects({{"cache_gb", -1}}) && rejects({{"cache_gb", "24"}}) && rejects({{"cache_folder", nullptr}}) && rejects(json::array()));
+    CHECK(rejects({{"weights", nullptr}}) && rejects(json::array()));
     CHECK(ServerSettings::parse({{"idle_minutes", 0}}).idle_minutes == 0 && rejects({{"idle_minutes", -1}}) && rejects({{"idle_minutes", 2.5}}));
 }
 

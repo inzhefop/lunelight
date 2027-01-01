@@ -55,6 +55,8 @@ That leaves about 19 GB for macOS, SillyTavern and a browser. A 4096-cell ring a
 
 ## 4. Prompt cache
 
+*2027-01-01:* the SSD part was built (M5) and later removed at the user's request, to spare the SSD. The server now keeps only the current chat, in memory, also while the model is unloaded.
+
 Cold prefill of a full 64K prompt is projected at 1.5 to 2 minutes, scaled from published M5 Pro results. llama.cpp needs 3.9 minutes for 59K tokens here (measured). Avoiding prefill matters as much as making it fast.
 
 - **In memory:** longest-common-prefix match against the live state. Swipes and regenerations need no prefill.
@@ -73,7 +75,7 @@ Several prefixes must stay resumable at once, because SillyTavern extensions (su
 | Metal core | Pipelines, residency set, argument tables, preallocated arena, prebuilt command buffers |
 | Decoder | Draft, verify, accept and rollback loop |
 | Sampler | Ordered chain, penalties, bias, exact speculative acceptance |
-| KV manager | Rings, snapshots, SSD store |
+| KV manager | Rings, the parked chat while idle |
 | Server | llama.cpp-compatible HTTP and SSE, one generation at a time, cancel on disconnect |
 | SillyTavern extension | Trims old messages in blocks and refreshes the summary at the same moment |
 | Bench and eval | Roleplay prompts, per-kernel timing, KL against bf16 |
@@ -103,7 +105,7 @@ Each one ends at a gate that must pass before the next starts.
 
 **M5. SSD prompt cache.** Snapshots, block store, eviction, crash safety.
 *Gate:* reopening a 60K chat after a restart shows the first token in about a second, and results match a cold prefill within float tolerance.
-*Status, 2026-12-30:* works. After a restart, a 16K chat shows its first token in 1.2 s and a 60K chat in 2.3 s instead of over two minutes. The gate asked for about a second at 60K.
+*Status, 2026-12-30:* works. After a restart, a 16K chat shows its first token in 1.2 s and a 60K chat in 2.3 s instead of over two minutes. The gate asked for about a second at 60K. *2027-01-01:* removed at the user's request, to spare the SSD. Instead the idle server keeps the current chat's KV in memory (`Generator::park`): 1.5 GB at 16K, 2.6 GB at 60K. The next reply starts after 2.1 to 2.2 s including loading the model, with the same text as without the break. A restart or another chat now costs a full prefill.
 
 **M6. Quant tuning.** Measure each tensor group's KL cost per GB, solve for the best mix at ~20 GB, and compare with Q4_K_M, Q5_K_M and Q6_K at equal size. The imatrix uses roleplay text, not generic text.
 *Gate:* lower KL than Q5_K_M at a smaller size.
@@ -150,5 +152,5 @@ Not planned: Neural Engine or CPU offload (they share the same memory bandwidth)
 1. Local only, or reachable from a phone or other devices on the network? The second needs an API key and a bind setting.
 2. Are lorebooks, vector storage or group chats in regular use? This decides how many prefixes to keep resident.
 3. Is English the only language? It decides the calibration text for the quant.
-4. How much SSD space may the cache use? Proposed default: 100 GB.
+4. ~~How much SSD space may the cache use?~~ None, the SSD cache was removed.
 5. Start at login as a background service, or start by hand?

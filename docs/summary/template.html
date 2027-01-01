@@ -56,7 +56,7 @@
   <div class="stats">
     <div><b>54 to 74</b><span>tokens per second in short chats. A token is about three quarters of a word</span></div>
     <div><b>3.2×</b><span>the speed of llama.cpp in a 60K chat, where it slows down most</span></div>
-    <div><b>2.3 s</b><span>to reopen a 60K chat after a restart, instead of over two minutes</span></div>
+    <div><b>2.2 s</b><span>to continue a 60K chat after a break that freed 21 GB of memory</span></div>
     <div><b>24 GB</b><span>of the Mac's 48 GB of memory, for chats of up to 64K tokens</span></div>
   </div>
   <div class="card">
@@ -97,13 +97,13 @@
 
 <section class="page">
   <h2>Long chats</h2>
-  <p>Reading a long chat takes far longer than writing a reply, so Lunelight avoids reading anything twice. It keeps chats in memory and on the SSD.</p>
+  <p>Reading a long chat takes far longer than writing a reply, so Lunelight avoids reading anything twice. It keeps the current chat in memory, even while the model itself is unloaded during a break.</p>
   <table class="gap" style="margin-top:5mm">
     <tr><th>In a 60K chat</th><th>Wait until the reply starts</th></tr>
     <tr><td>Opening it for the very first time</td><td>about 2.1 minutes (llama.cpp: 3.9)</td></tr>
     <tr><td>Another version of the last reply</td><td>0.2 seconds</td></tr>
     <tr><td>After changing something about 3,000 characters back</td><td>2.4 seconds</td></tr>
-    <tr><td>After quitting and restarting the program</td><td>2.3 seconds</td></tr>
+    <tr><td>After a break in which the model was unloaded</td><td>2.2 seconds</td></tr>
   </table>
   <h3 class="gap-l" style="margin-bottom:3mm">When a chat no longer fits</h3>
   <p class="soft" style="margin-bottom:4.5mm">SillyTavern normally drops the oldest message on every turn, which forces a full new read each time. A small extension drops many at once instead. In a test with about 640 messages:</p>

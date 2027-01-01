@@ -25,9 +25,8 @@ llama.cpp used Q5_K_M (21.9 GB). Lunelight used its default weights (20.5 GB wit
 - **llama.cpp's API**, as far as SillyTavern needs it: streaming, swipes, edits, continue and stop.
 - **Speculative decoding that does not change the output distribution**, also at high temperatures.
 - **64K context.** Longer chats work with the included SillyTavern extension, which summarizes and drops old messages in large blocks.
-- **Prompt cache on the SSD.** A 60K chat continues 2.3 s after a restart instead of after more than two minutes.
 - **Samplers:** temperature, min-p, top-p, top-k, typical-p, penalties, DRY and logit bias.
-- **Frees its memory when idle** (24 GB down to 45 MB after 10 minutes) and loads again in about 2 seconds.
+- **Frees its memory when idle** (24 GB down to 1.5 GB with a 16K chat or 2.6 GB with a 60K chat, after 10 minutes). The current chat stays in memory, so the next reply starts after about 2 seconds. After a restart, the chat has to be read again.
 
 Not supported: images, grammars and JSON schemas, XTC, Mirostat, and several requests at the same time.
 
@@ -37,7 +36,7 @@ Not supported: images, grammars and JSON schemas, XTC, Mirostat, and several req
 - About 25 GB of free memory while it runs
 - macOS 27.3 or later
 - Xcode 27.3 with the Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), and CMake and Ninja (`brew install cmake ninja`)
-- About 110 GB of disk space during setup, 21 GB afterwards, plus up to 60 GB for the prompt cache (adjustable)
+- About 110 GB of disk space during setup, 21 GB afterwards; nothing is written to the disk while the server runs
 
 ## Setup
 
@@ -112,8 +111,7 @@ They are in `lunelight.json` in the repository's folder. The file and all its fi
 ```json
 {
   "context": 65536,
-  "cache_folder": "~/lunelight-cache",
-  "cache_gb": 24
+  "idle_minutes": 30
 }
 ```
 
@@ -122,10 +120,9 @@ They are in `lunelight.json` in the repository's folder. The file and all its fi
 | `weights` | `models/lunelight/lunelight.bin` | |
 | `context` | 65536 | Tokens. More needs more memory: 128K takes about 2 GB extra |
 | `host`, `port` | `127.0.0.1`, 8765 | The host `0.0.0.0` lets other devices in your network connect |
-| `cache_folder`, `cache_gb` | `cache`, 60 | Prompt cache on the SSD. 0 GB turns it off; the files already in the folder stay there |
-| `idle_minutes` | 10 | Frees the memory after this time without a request. 0: never |
+| `idle_minutes` | 10 | Frees the memory after this time without a request, except for the current chat (up to 2.8 GB at 64K). 0: never |
 
-**The server has no password.** By default only your own Mac can reach it. Open it to other devices only in a network you trust. The prompt cache keeps your chats unencrypted on the disk.
+**The server has no password.** By default only your own Mac can reach it. Open it to other devices only in a network you trust.
 
 ## How it works
 
